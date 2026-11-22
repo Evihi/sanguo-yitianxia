@@ -1,0 +1,6 @@
+[
+  {"id":"wei","name":"魏国","subtitle":"玄甲定山河","motto":"挟天时而定中原","description":"北方雄师，重法度与谋略。以坚实的阵线和深远的筹谋，平定乱世。","representatives":["曹操","司马懿","张辽"],"color":"#6d85a6","emblem":"魏","terrain":"中原 · 许昌"},
+  {"id":"shu","name":"蜀汉","subtitle":"仁义照蜀道","motto":"承汉室之志，聚同道之心","description":"山川为屏，信义为旗。蜀汉诸将以默契协作和不屈意志，守护心中的大义。","representatives":["刘备","关羽","诸葛亮"],"color":"#b65a42","emblem":"蜀","terrain":"西蜀 · 成都"},
+  {"id":"wu","name":"东吴","subtitle":"江潮起长风","motto":"据江东之险，乘万里之风","description":"江海纵横，水师精锐。东吴善用地势与灵活战术，在风浪之间掌握战机。","representatives":["孙权","周瑜","陆逊"],"color":"#518982","emblem":"吴","terrain":"江东 · 建业"},
+  {"id":"qun","name":"群雄","subtitle":"逐鹿问天下","motto":"英雄并起，命途由己","description":"四方豪杰各怀壮志。没有既定的章法，唯有敢于改写天下格局的锐气。","representatives":["吕布","貂蝉","袁绍"],"color":"#9b7b52","emblem":"雄","terrain":"四海 · 逐鹿"}
+]

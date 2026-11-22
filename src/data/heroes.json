@@ -1,0 +1,14 @@
+[
+  {"id":"cao-cao","name":"曹操","faction":"wei","title":"乱世枭雄","role":"谋略","skill":{"name":"雄才","description":"后续战斗阶段接入。"},"growth":{"focus":"统御","description":"随培养提升统御能力。"}},
+  {"id":"sima-yi","name":"司马懿","faction":"wei","title":"冢虎","role":"谋略","skill":{"name":"鹰视","description":"后续战斗阶段接入。"},"growth":{"focus":"智略","description":"随培养提升智略能力。"}},
+  {"id":"zhang-liao","name":"张辽","faction":"wei","title":"威震逍遥津","role":"突击","skill":{"name":"破阵","description":"后续战斗阶段接入。"},"growth":{"focus":"武勇","description":"随培养提升武勇能力。"}},
+  {"id":"liu-bei","name":"刘备","faction":"shu","title":"仁德之主","role":"支援","skill":{"name":"仁德","description":"后续战斗阶段接入。"},"growth":{"focus":"仁望","description":"随培养提升仁望能力。"}},
+  {"id":"guan-yu","name":"关羽","faction":"shu","title":"武圣","role":"突击","skill":{"name":"青龙偃月","description":"后续战斗阶段接入。"},"growth":{"focus":"武勇","description":"随培养提升武勇能力。"}},
+  {"id":"zhuge-liang","name":"诸葛亮","faction":"shu","title":"卧龙","role":"谋略","skill":{"name":"观星","description":"后续战斗阶段接入。"},"growth":{"focus":"智略","description":"随培养提升智略能力。"}},
+  {"id":"sun-quan","name":"孙权","faction":"wu","title":"江东之主","role":"统御","skill":{"name":"制衡","description":"后续战斗阶段接入。"},"growth":{"focus":"统御","description":"随培养提升统御能力。"}},
+  {"id":"zhou-yu","name":"周瑜","faction":"wu","title":"江左美周郎","role":"谋略","skill":{"name":"赤焰","description":"后续战斗阶段接入。"},"growth":{"focus":"智略","description":"随培养提升智略能力。"}},
+  {"id":"lu-xun","name":"陆逊","faction":"wu","title":"儒将","role":"谋略","skill":{"name":"连营","description":"后续战斗阶段接入。"},"growth":{"focus":"统御","description":"随培养提升统御能力。"}},
+  {"id":"lv-bu","name":"吕布","faction":"qun","title":"飞将","role":"突击","skill":{"name":"无双","description":"后续战斗阶段接入。"},"growth":{"focus":"武勇","description":"随培养提升武勇能力。"}},
+  {"id":"diao-chan","name":"貂蝉","faction":"qun","title":"闭月","role":"支援","skill":{"name":"倾城","description":"后续战斗阶段接入。"},"growth":{"focus":"灵巧","description":"随培养提升灵巧能力。"}},
+  {"id":"yuan-shao","name":"袁绍","faction":"qun","title":"四世三公","role":"统御","skill":{"name":"号令","description":"后续战斗阶段接入。"},"growth":{"focus":"统御","description":"随培养提升统御能力。"}}
+]

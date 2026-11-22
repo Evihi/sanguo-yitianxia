@@ -1,0 +1,8 @@
+node_modules/
+.pnpm-store/
+.browser-profile/
+.browser-cdp/
+.browser-*.png
+dist/
+.vite/
+*.log
