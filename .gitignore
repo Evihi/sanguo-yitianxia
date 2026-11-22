@@ -2,6 +2,7 @@ node_modules/
 .pnpm-store/
 .browser-profile/
 .browser-cdp/
+.browser-direct/
 .browser-*.png
 dist/
 .vite/

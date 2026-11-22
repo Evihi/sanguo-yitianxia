@@ -6,6 +6,8 @@
 
 建议使用 Node.js 20.19+ 或 22.12+，并安装 pnpm。
 
+Windows 用户安装依赖后，可以直接双击项目根目录的 `启动游戏.cmd`。保持弹出的终端窗口打开。**不要直接双击 `index.html` 或 `dist/index.html`**；它们需要通过本地服务器访问。
+
 ```sh
 pnpm install
 pnpm dev
