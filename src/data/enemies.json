@@ -1,0 +1,5 @@
+[
+  {"id":"hulao-soldier","type":"normal","name":"西凉前锋","hp":300,"attack":30,"defense":5,"tags":["infantry"],"skill":{"name":"凶猛劈砍","type":"strike","power":8}},
+  {"id":"hulao-general","type":"elite","name":"西凉铁将","hp":430,"attack":42,"defense":9,"tags":["heavyArmor"],"skill":{"name":"破甲突击","type":"pierce","power":0.35}},
+  {"id":"hulao-boss","type":"boss","name":"虎牢关守将","hp":720,"attack":58,"defense":13,"tags":["cavalry","heavyArmor"],"skill":{"name":"暴烈汲取","type":"drain","power":18}}
+]

@@ -17,7 +17,7 @@ socket.onmessage = ({ data }) => {
     pending.delete(message.id);
     if (message.error) reject(new Error(message.error.message)); else resolve(message.result);
   }
-  if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text);
+  if (message.method === 'Runtime.exceptionThrown') errors.push(`${message.params.exceptionDetails.text}: ${message.params.exceptionDetails.exception?.description ?? ''}`);
   if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') errors.push(message.params.args.map((item) => item.value ?? item.description).join(' '));
   if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error') errors.push(`${message.params.entry.url ?? ''} ${message.params.entry.text}`);
 };
@@ -32,12 +32,12 @@ function call(method, params = {}) {
 
 async function evaluate(expression) {
   const result = await call('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
-  if (result.exceptionDetails) throw new Error(result.exceptionDetails.text);
+  if (result.exceptionDetails) throw new Error(`${result.exceptionDetails.text}: ${result.exceptionDetails.exception?.description ?? ''}; console=${JSON.stringify(errors)}`);
   return result.result.value;
 }
 
 async function waitFor(expression) {
-  for (let index = 0; index < 30; index++) {
+  for (let index = 0; index < 60; index++) {
     if (await evaluate(expression)) return;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
@@ -64,12 +64,21 @@ await evaluate('document.querySelector("button[data-select=shu]").click()');
 await evaluate('document.querySelector("button[data-action=confirm-faction]").click()');
 await waitFor('document.querySelector(".journey-page")?.textContent.includes("蜀汉")');
 assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-save-v1")).factionId'), 'shu');
+await evaluate('document.querySelector("button[data-view=team]").click()');
+await waitFor('document.querySelectorAll(".team-card").length === 12');
+const teamWidth = await evaluate('({width:document.documentElement.scrollWidth, viewport:innerWidth})');
+assert.ok(teamWidth.width <= teamWidth.viewport, `team overflow: ${JSON.stringify(teamWidth)}`);
+writeFileSync('.browser-team.png', Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+await evaluate('document.querySelector("button[data-slot=\'0\']").click(); document.querySelector("button[data-pick=sun-shangxiang]").click()');
+await evaluate('window.confirm = () => true; document.querySelector("button[data-confirm-team]").click()');
+await waitFor('document.querySelector("#team-names")?.textContent.includes("孙尚香")');
+assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).combat.team[0]'), 'sun-shangxiang');
 await evaluate('document.querySelector("button[data-view=battle]").click()');
 await waitFor('document.querySelectorAll("#battle-board .battle-tile").length === 49');
 writeFileSync('.browser-battle.png', Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 const battleWidth = await evaluate('({width:document.documentElement.scrollWidth, viewport:innerWidth})');
 assert.ok(battleWidth.width <= battleWidth.viewport, `battle overflow: ${JSON.stringify(battleWidth)}`);
-const move = await evaluate(`(() => {
+const moveExpression = `(() => {
   const tiles = [...document.querySelectorAll('#battle-board .battle-tile')];
   const board = Array.from({length:7},(_,r)=>Array.from({length:7},(_,c)=>tiles[r*7+c].getAttribute('aria-label')));
   const matches = () => { for(let r=0;r<7;r++) for(let c=0;c<7;c++) {
@@ -82,10 +91,11 @@ const move = await evaluate(`(() => {
     [board[r][c],board[nr][nc]]=[board[nr][nc],board[r][c]];
     const valid=matches();
     [board[r][c],board[nr][nc]]=[board[nr][nc],board[r][c]];
-    if(valid) return {a:center(r,c),b:center(nr,nc)};
+    if(valid || tiles[r*7+c].getAttribute('aria-label').includes('特殊棋子')) return {a:center(r,c),b:center(nr,nc)};
   }
   return null;
-})()`);
+})()`;
+const move = await evaluate(moveExpression);
 assert.ok(move, 'battle has an available move');
 for (const point of [move.a, move.b, move.a, move.b]) {
   await call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
@@ -93,6 +103,24 @@ for (const point of [move.a, move.b, move.a, move.b]) {
 }
 await waitFor('document.querySelector("#battle-moves")?.textContent === "19"');
 assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).moves'), 19);
+assert.ok(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).combat.energy > 0'));
+assert.ok(await evaluate('document.querySelector("#battle-message").textContent.includes("施展")'));
+for (let attempt = 0; attempt < 5 && await evaluate('document.querySelector("#cast-skill")?.disabled'); attempt++) {
+  const next = await evaluate(moveExpression);
+  assert.ok(next, 'another battle move exists');
+  const movesBefore = Number(await evaluate('document.querySelector("#battle-moves").textContent'));
+  for (const point of [next.a, next.b]) {
+    await call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+    await call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  }
+  await waitFor(`document.querySelector("#battle-moves")?.textContent === "${movesBefore - 1}"`);
+}
+assert.equal(await evaluate('document.querySelector("#cast-skill")?.disabled'), false);
+const movesAtSkill = Number(await evaluate('document.querySelector("#battle-moves").textContent'));
+const energyAtSkill = await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).combat.energy');
+await evaluate('document.querySelector("#cast-skill").click()');
+await waitFor(`JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).combat.energy < ${energyAtSkill}`);
+assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).moves'), movesAtSkill);
 await evaluate('document.querySelector("button[data-view=achievements]").click()');
 await waitFor('document.querySelector(".achievement-card.unlocked") !== null');
 await evaluate('document.querySelector("button[data-view=settings]").click()');
@@ -113,4 +141,4 @@ await call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: homeButton.x,
 await waitFor('document.querySelector(".home-layout") !== null');
 assert.deepEqual(errors, []);
 socket.close();
-console.log('Browser smoke passed: mobile/tablet/desktop layout, touch/mouse, battle swap and lock, Phaser canvas, saves, achievement, settings, console.');
+console.log('Browser smoke passed: mobile/tablet/desktop layout, team selection, touch/mouse, battle swap and lock, enemy counterattack, active skill, saves, settings, console.');

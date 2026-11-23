@@ -1,11 +1,12 @@
 import './style.css';
 import factionsData from './data/factions.json' with { type: 'json' };
-import heroesData from './data/heroes.json' with { type: 'json' };
+import heroesData from './data/combatHeroes.json' with { type: 'json' };
 import { createGame } from './game/createGame';
 import { battleMarkup, mountBattle, resetBattle } from './game/BattleView';
+import { teamMarkup, mountTeam } from './game/TeamView';
 import { createProgressStore } from './state/progress';
 
-type View = 'home' | 'factions' | 'heroes' | 'achievements' | 'settings' | 'journey' | 'battle';
+type View = 'home' | 'factions' | 'heroes' | 'achievements' | 'settings' | 'journey' | 'battle' | 'team';
 type Faction = (typeof factionsData)[number];
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -51,6 +52,7 @@ function shell(content: string, active: View = view): string {
       <button data-view="home" class="${active === 'home' ? 'active' : ''}">首页</button>
       <button data-view="factions" class="${active === 'factions' ? 'active' : ''}">势力</button>
       ${store.load().factionId ? `<button data-view="battle" class="${active === 'battle' ? 'active' : ''}">战场</button>` : ''}
+      ${store.load().factionId ? `<button data-view="team" class="${active === 'team' ? 'active' : ''}">编队</button>` : ''}
       <button data-view="heroes" class="${active === 'heroes' ? 'active' : ''}">武将图鉴</button>
       <button data-view="achievements" class="${active === 'achievements' ? 'active' : ''}">成就</button>
       <button data-view="settings" class="${active === 'settings' ? 'active' : ''}">设置</button>
@@ -88,9 +90,9 @@ function renderFactions(): string {
 
 function renderHeroes(): string {
   const filtered = heroFilter === 'all' ? heroesData : heroesData.filter((hero) => hero.faction === heroFilter);
-  return shell(`<main class="page-content">${pageIntro('HEROES OF THE REALM · 群英列传', '武将图鉴', '初识天下英杰。技能与成长方向已预留，后续战斗阶段逐步开放。')}
+  return shell(`<main class="page-content">${pageIntro('HEROES OF THE REALM · 群英列传', '武将图鉴', '十二名武将全部开局解锁。主将释放主动技，副将提供被动增益。')}
     <div class="filter-row" role="group" aria-label="按势力筛选"><button data-filter="all" class="${heroFilter === 'all' ? 'active' : ''}">全部</button>${factionsData.map((faction) => `<button data-filter="${faction.id}" class="${heroFilter === faction.id ? 'active' : ''}">${faction.name}</button>`).join('')}</div>
-    <div class="hero-grid">${filtered.map((hero) => { const faction = factionById(hero.faction)!; return `<article class="hero-card" style="--faction-color:${faction.color}"><div class="hero-card-head"><span class="hero-avatar">${hero.name.slice(0, 1)}</span><span class="hero-faction">${faction.name}</span></div><h2>${hero.name}</h2><p class="hero-title">${hero.title} · ${hero.role}</p><div class="hero-card-line"></div><p><b>专属技能</b> ${hero.skill.name}</p><p><b>成长方向</b> ${hero.growth.focus}</p><small>详细效果将在战斗阶段开放</small></article>`; }).join('')}</div>
+    <div class="hero-grid">${filtered.map((hero) => { const faction = factionById(hero.faction)!; return `<article class="hero-card" style="--faction-color:${faction.color}"><div class="hero-card-head"><span class="hero-avatar">${hero.name.slice(0, 1)}</span><span class="hero-faction">${faction.name}</span></div><h2>${hero.name}</h2><p class="hero-title">${hero.title} · ${hero.role}</p><div class="hero-card-line"></div><p><b>主动技能</b> ${hero.active.name}</p><p><b>副将被动</b> ${hero.passive.name}</p><small>${hero.growth.focus}成长 · ${hero.active.description}</small></article>`; }).join('')}</div>
   </main>`, 'heroes');
 }
 
@@ -113,7 +115,7 @@ function renderSettings(): string {
 function renderJourney(): string {
   const faction = factionById(store.load().factionId);
   if (!faction) { view = 'factions'; return renderFactions(); }
-  return shell(`<main class="page-content journey-page"><div class="journey-seal" style="--faction-color:${faction.color}">${faction.emblem}</div><div class="eyebrow"><span class="eyebrow-line"></span> THE JOURNEY BEGINS</div><h1>一诺既定，<br>山河待弈。</h1><p>你已加入<strong>${faction.name}</strong>。这份选择已写入本地存档，并解锁成就「初定盟约」。</p><div class="journey-note">首关「虎牢关前」已开启：七乘七战场、五种兵种、二十步目标。</div><div class="journey-actions"><button class="primary-button compact" data-view="battle">进入战场 <span class="button-chevron">›</span></button><button class="text-button" data-view="heroes">查看武将图鉴</button><button class="text-button" data-view="factions">重新选择势力</button></div></main>`, 'factions');
+  return shell(`<main class="page-content journey-page"><div class="journey-seal" style="--faction-color:${faction.color}">${faction.emblem}</div><div class="eyebrow"><span class="eyebrow-line"></span> THE JOURNEY BEGINS</div><h1>一诺既定，<br>山河待弈。</h1><p>你已加入<strong>${faction.name}</strong>。这份选择已写入本地存档，并解锁成就「初定盟约」。</p><div class="journey-note">首关「虎牢关前」已开启：编成一主将、两副将，消除兵种迎战守关敌军。</div><div class="journey-actions"><button class="primary-button compact" data-view="team">排兵布阵 <span class="button-chevron">›</span></button><button class="text-button" data-view="battle">继续战斗</button><button class="text-button" data-view="heroes">查看武将图鉴</button><button class="text-button" data-view="factions">重新选择势力</button></div></main>`, 'factions');
 }
 
 function renderBattle(): string {
@@ -122,9 +124,15 @@ function renderBattle(): string {
   return shell(battleMarkup(faction.name), 'battle');
 }
 
+function renderTeam(): string {
+  if (!store.load().factionId) { view = 'factions'; return renderFactions(); }
+  return shell(teamMarkup(), 'team');
+}
+
 function render(): void {
-  screen.innerHTML = ({home: renderHome, factions: renderFactions, heroes: renderHeroes, achievements: renderAchievements, settings: renderSettings, journey: renderJourney, battle: renderBattle})[view]();
+  screen.innerHTML = ({home: renderHome, factions: renderFactions, heroes: renderHeroes, achievements: renderAchievements, settings: renderSettings, journey: renderJourney, battle: renderBattle, team: renderTeam})[view]();
   if (view === 'battle') mountBattle(screen);
+  if (view === 'team') mountTeam(screen, () => { view = 'battle'; render(); });
   window.scrollTo(0, 0);
 }
 

@@ -1,6 +1,6 @@
 # 三国·弈天下
 
-基于 Phaser 3、TypeScript 与 Vite 的三国题材网页手游。第二阶段现已加入可玩的 7×7 三消首关：从首页选择势力，确认后点击「进入战场」。武将技能效果将在后续阶段开发。
+基于 Phaser 3、TypeScript 与 Vite 的三国题材网页手游。第三阶段已加入三国战斗与武将系统：从首页选择势力，确认后点击「排兵布阵」，编成一名主将和两名副将，再进入 7×7 三消战场。
 
 ## 启动
 
@@ -37,10 +37,12 @@ pnpm build
 - `src/game/`：Phaser 游戏入口与环境场景。
 - `src/game/match3.ts`：独立三消规则，包括匹配、特殊棋子、连锁、下落与重排。
 - `src/game/BattleView.ts`：战斗棋盘、触摸和鼠标交互、动画与本地战斗存档。
+- `src/game/combat.ts`：独立战斗结算，处理兵种伤害、护盾、技能、敌人反击与胜负。
+- `src/game/TeamView.ts`：跨势力编队、技能升级与升星。
 - `src/state/progress.ts`：LocalStorage 存档、成就和设置。
 - `src/data/`：势力、武将与关卡 JSON 配置。
 - `src/style.css`、`public/landscape.svg`：响应式样式与水墨山河背景。
 - `tests/`：存档逻辑测试及本地 Chrome 浏览器冒烟测试。
 - `PROJECT_STATUS.md`：开发进度与下一阶段任务。
 
-势力存档键为 `sanguo-yitianxia-save-v1`，战斗存档键为 `sanguo-yitianxia-battle-v1`。首关「虎牢关前」的 20 步和 1200 分目标在 `src/data/levels.json` 中配置。
+势力存档键为 `sanguo-yitianxia-save-v1`，战斗存档键为 `sanguo-yitianxia-battle-v1`。首关「虎牢关前」需在 20 步内击败普通敌兵、精英敌将和 Boss；1200 战功为高评价目标。武将、敌人、兵种伤害与升级消耗在 `src/data/` 的 JSON 文件中配置。

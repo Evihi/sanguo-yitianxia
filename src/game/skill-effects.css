@@ -1,0 +1,1 @@
+.skill-cast{animation:skill-glow .38s ease-out}@keyframes skill-glow{40%{transform:scale(1.2) rotate(-5deg);box-shadow:0 0 24px #f0c172;background:#ab7044}}

@@ -1,11 +1,17 @@
 import levels from '../data/levels.json' with { type: 'json' };
 import units from '../data/units.json' with { type: 'json' };
+import enemies from '../data/enemies.json' with { type: 'json' };
+import heroes from '../data/combatHeroes.json' with { type: 'json' };
+import { castSkill, createCombat, resolveTurn, upgradeHero, type ClearBatch, type CombatState, type CombatEvent } from './combat';
 import { createBoard, resolveSwap, type Board, type Cell, type Step, type Tile } from './match3';
 import './battle.css';
+import './combat-ui.css';
+import './skill-effects.css';
 
 const level = levels[0];
-type BattleState = { board: Board; moves: number; score: number; ended: boolean };
+type BattleState = { board: Board; moves: number; score: number; ended: boolean; combat: CombatState };
 const SAVE_KEY = 'sanguo-yitianxia-battle-v1';
+const DEFAULT_TEAM: [string, string, string] = ['guan-yu', 'zhou-yu', 'lv-bu'];
 const kinds = new Set(units.map((unit) => unit.id));
 const validBoard = (value: unknown): value is Board => Array.isArray(value) && value.length === 7 && value.every((row) => Array.isArray(row) && row.length === 7 && row.every((tile) => tile && kinds.has(tile.kind)));
 function loadState(): BattleState {
@@ -14,25 +20,40 @@ function loadState(): BattleState {
     if (raw) {
       const saved: Partial<BattleState> = JSON.parse(raw);
       if (validBoard(saved.board) && typeof saved.moves === 'number' && saved.moves >= 0 && saved.moves <= level.moves && typeof saved.score === 'number' && saved.score >= 0) {
-        return { board: saved.board, moves: saved.moves, score: saved.score, ended: Boolean(saved.ended) };
+        const combat = saved.combat && Array.isArray(saved.combat.team) && saved.combat.team.length === 3 && typeof saved.combat.hp === 'number' && typeof saved.combat.enemyHp === 'number'
+          ? saved.combat : createCombat(DEFAULT_TEAM);
+        return { board: saved.board, moves: saved.moves, score: saved.score, ended: Boolean(saved.combat && saved.ended), combat };
       }
     }
   } catch (error) { console.error('读取战斗存档失败', error); }
-  return { board: createBoard(), moves: level.moves, score: 0, ended: false };
+  return { board: createBoard(), moves: level.moves, score: 0, ended: false, combat: createCombat(DEFAULT_TEAM) };
 }
 let state = loadState();
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (error) { console.error('保存战斗存档失败', error); } };
 export function resetBattle(): void {
   localStorage.removeItem(SAVE_KEY);
-  state = { board: createBoard(), moves: level.moves, score: 0, ended: false };
+  state = { board: createBoard(), moves: level.moves, score: 0, ended: false, combat: createCombat(DEFAULT_TEAM) };
+}
+export const getCombat = (): CombatState => state.combat;
+export function setTeam(team: [string, string, string]): void {
+  state = { board: createBoard(), moves: level.moves, score: 0, ended: false,
+    combat: createCombat(team, state.combat.upgrades, state.combat.renown) };
+  save();
+}
+export function trainHero(id: string, type: 'level' | 'stars'): boolean {
+  const result = upgradeHero(state.combat, id, type);
+  if (!result.used) return false;
+  state.combat = result.state; save(); return true;
 }
 const label = (tile: Tile) => units.find((unit) => unit.id === tile.kind)!;
 const coord = ([r, c]: Cell) => `${r}-${c}`;
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export function battleMarkup(factionName: string): string {
+  const combat = state.combat, enemy = enemies[combat.enemyIndex] ?? enemies[enemies.length - 1];
+  const main = heroes.find((entry) => entry.id === combat.team[0])!;
   return `<main class="battle-page"><div class="battle-heading"><div><span class="battle-kicker">${level.chapter} · ${factionName}</span><h1>${level.name}</h1><p>${level.description}</p></div><button class="battle-exit" data-view="journey">返回旅程</button></div>
-    <div class="battle-layout"><section class="battle-panel"><div class="battle-stats"><div><small>剩余步数</small><strong id="battle-moves">${state.moves}</strong></div><div><small>当前战功</small><strong id="battle-score">${state.score}</strong></div><div><small>目标战功</small><strong>${level.targetScore}</strong></div></div><div id="combo-banner" class="combo-banner" aria-live="polite"></div><div id="battle-board" class="battle-board" role="grid" aria-label="七乘七三消棋盘"></div><div id="battle-message" class="battle-message" aria-live="polite">点击相邻棋子交换，或用鼠标与手指拖动棋子。</div></section>
+    <div class="battle-layout"><section class="battle-panel"><div class="combat-hud"><div class="combat-enemy"><span class="combat-portrait enemy-portrait">${enemy.name[0]}</span><div><small id="enemy-rank">${enemy.type === 'boss' ? '章节 Boss' : enemy.type === 'elite' ? '精英敌将' : '普通敌兵'}</small><strong id="enemy-name">${enemy.name}</strong><div class="combat-health"><i id="enemy-health-fill" style="width:${Math.round(combat.enemyHp / enemy.hp * 100)}%"></i></div><small id="enemy-health">${combat.enemyHp} / ${enemy.hp}</small></div></div><div class="combat-player"><div><small>我方队伍</small><strong id="team-names">${combat.team.map((id) => heroes.find((entry) => entry.id === id)?.name).join(' · ')}</strong><div class="combat-health player-health"><i id="player-health-fill" style="width:${Math.round(combat.hp / combat.maxHp * 100)}%"></i></div><small id="player-health">${combat.hp} / ${combat.maxHp} · 护盾 ${combat.shield}</small></div><span class="combat-portrait player-portrait">${main.name[0]}</span></div></div><div class="battle-stats"><div><small>剩余步数</small><strong id="battle-moves">${state.moves}</strong></div><div><small>当前战功</small><strong id="battle-score">${state.score}</strong></div><div><small>连击数</small><strong id="battle-chain">0</strong></div></div><div id="combo-banner" class="combo-banner" aria-live="polite"></div><div id="battle-board" class="battle-board" role="grid" aria-label="七乘七三消棋盘"></div><div class="skill-bar"><div><strong>${main.name} · ${main.active.name}</strong><small id="skill-energy">能量 ${combat.energy} / ${main.active.cost}</small></div><button id="cast-skill" type="button" ${combat.energy < main.active.cost || combat.outcome !== 'ongoing' ? 'disabled' : ''}>释放主将技能</button></div><div id="battle-message" class="battle-message" aria-live="polite">消除兵种攻击敌人，完成连锁后敌人反击。</div></section>
     <aside class="battle-sidebar"><div class="battle-side-title">兵种图谱 <span>五军列阵</span></div><div class="unit-legend">${units.map((unit) => `<div><span style="--unit-color:${unit.color}">${unit.icon}</span>${unit.name}</div>`).join('')}</div><div class="battle-side-rule"><b>战场军令</b><p>四连得强化，五连得军令，L / T 组合得范围爆发。连续消除只消耗一次行动。</p></div><button id="battle-restart" class="battle-restart" type="button">重新开局</button></aside></div></main>`;
 }
 
@@ -43,7 +64,7 @@ export function mountBattle(root: HTMLElement): void {
   let chosen: Cell | null = null;
   let pointerStart: Cell | null = null;
   let busy = false;
-  const gameOver = () => state.ended || state.moves <= 0;
+  const gameOver = () => state.ended || state.moves <= 0 || state.combat.outcome !== 'ongoing';
   const paint = (tiles: (Tile | null)[][]) => {
     board.innerHTML = tiles.map((row, r) => row.map((tile, c) => {
       if (!tile) return `<div class="battle-tile empty" data-cell="${r}-${c}" role="gridcell"></div>`;
@@ -52,8 +73,49 @@ export function mountBattle(root: HTMLElement): void {
     }).join('')).join('');
   };
   const updateStats = () => {
+    if (!board.isConnected) return;
     root.querySelector('#battle-moves')!.textContent = String(state.moves);
     root.querySelector('#battle-score')!.textContent = String(state.score);
+    const combat = state.combat, enemy = enemies[combat.enemyIndex] ?? enemies[enemies.length - 1];
+    root.querySelector('#battle-chain')!.textContent = root.querySelector('#battle-chain')!.textContent ?? '0';
+    root.querySelector('#enemy-rank')!.textContent = enemy.type === 'boss' ? '章节 Boss' : enemy.type === 'elite' ? '精英敌将' : '普通敌兵';
+    root.querySelector('#enemy-name')!.textContent = enemy.name;
+    root.querySelector('.enemy-portrait')!.textContent = enemy.name[0];
+    root.querySelector('#enemy-health')!.textContent = `${Math.max(0, combat.enemyHp)} / ${enemy.hp}`;
+    (root.querySelector<HTMLElement>('#enemy-health-fill')!).style.width = `${Math.max(0, Math.round(combat.enemyHp / enemy.hp * 100))}%`;
+    root.querySelector('#player-health')!.textContent = `${combat.hp} / ${combat.maxHp} · 护盾 ${combat.shield}`;
+    (root.querySelector<HTMLElement>('#player-health-fill')!).style.width = `${Math.round(combat.hp / combat.maxHp * 100)}%`;
+    const main = heroes.find((entry) => entry.id === combat.team[0])!;
+    root.querySelector('#skill-energy')!.textContent = `能量 ${combat.energy} / ${main.active.cost}`;
+    (root.querySelector<HTMLButtonElement>('#cast-skill')!).disabled = combat.energy < main.active.cost || gameOver();
+  };
+  const animateCombat = async (events: CombatEvent[]) => {
+    if (!board.isConnected) return;
+    const skill = events.find((item) => item.type === 'skill');
+    if (skill) {
+      const portrait = root.querySelector<HTMLElement>('.player-portrait')!;
+      portrait.classList.add('skill-cast');
+      banner.textContent = skill.text;
+      banner.classList.add('visible');
+      await sleep(380);
+      portrait.classList.remove('skill-cast'); banner.classList.remove('visible');
+    }
+    if (!board.isConnected) return;
+    const damages = events.filter((item) => item.type === 'damage');
+    if (damages.length) {
+      const portrait = root.querySelector<HTMLElement>('.enemy-portrait')!;
+      portrait.classList.add('combat-hit');
+      banner.textContent = `-${damages.reduce((sum, item) => sum + item.amount, 0)}`;
+      banner.classList.add('visible');
+      await sleep(350);
+      portrait.classList.remove('combat-hit'); banner.classList.remove('visible');
+    }
+    if (!board.isConnected) return;
+    if (events.some((item) => item.type === 'counterattack')) {
+      const portrait = root.querySelector<HTMLElement>('.player-portrait')!;
+      portrait.classList.add('combat-hit'); await sleep(260); portrait.classList.remove('combat-hit');
+    }
+    message.textContent = events.slice(-2).map((item) => item.text).join('；') || message.textContent;
   };
   const splash = (cells: Cell[], special: boolean) => {
     if (special) board.classList.add('battle-shake');
@@ -71,7 +133,7 @@ export function mountBattle(root: HTMLElement): void {
     setTimeout(() => board.classList.remove('battle-shake'), 400);
   };
   const showStep = async (step: Step) => {
-    if (!root.isConnected) return;
+    if (!board.isConnected) return;
     if (step.type === 'clear') {
       if (step.chain > 1) { banner.textContent = `${step.chain} 连击！`; banner.classList.add('visible'); }
       splash(step.cells, step.special);
@@ -96,13 +158,25 @@ export function mountBattle(root: HTMLElement): void {
     busy = true; chosen = null;
     try {
       const result = resolveSwap(state.board, a, b);
+      const clears: ClearBatch[] = [];
+      let previous: Board = state.board;
+      for (const step of result.steps) {
+        if (step.type === 'clear') {
+          const counts = new Map<string, number>();
+          step.cells.forEach(([r, c]) => counts.set(previous[r][c].kind, (counts.get(previous[r][c].kind) ?? 0) + 1));
+          counts.forEach((count, kind) => clears.push({ kind: kind as ClearBatch['kind'], count, chain: step.chain }));
+        } else if (step.type === 'swap' || step.type === 'fall' || step.type === 'shuffle' || step.type === 'revert') previous = step.board as Board;
+      }
       for (const step of result.steps) await showStep(step);
       state.board = result.board;
       if (result.valid) {
         state.moves -= 1; state.score += result.score;
-        message.textContent = result.chainCount > 1 ? `${result.chainCount} 连击！获得 ${result.score} 战功。` : `获得 ${result.score} 战功。`;
-        if (state.score >= level.targetScore) { state.ended = true; message.textContent = '胜利！已达到战功目标。可重新开局继续挑战。'; }
-        else if (state.moves === 0) { state.ended = true; message.textContent = '行动次数已用尽。本局结束，可重新开局。'; }
+        const combatResult = resolveTurn(state.combat, clears, state.moves);
+        state.combat = combatResult.state;
+        root.querySelector('#battle-chain')!.textContent = String(result.chainCount);
+        await animateCombat(combatResult.events);
+        state.ended = state.combat.outcome !== 'ongoing';
+        if (state.ended) message.textContent = state.combat.outcome === 'victory' ? `胜利！虎牢关敌军已全部击败。${state.score >= level.targetScore ? '战功高评价达成！' : ''}` : '战斗失败，可重新开局挑战。';
         save();
       } else message.textContent = '这一步没有形成消除，棋子已复位，步数不变。';
       paint(state.board); updateStats();
@@ -136,10 +210,24 @@ export function mountBattle(root: HTMLElement): void {
   });
   root.querySelector('#battle-restart')!.addEventListener('click', () => {
     if (busy || !window.confirm('确定重新开始本关吗？当前战功将清零。')) return;
-    state = { board: createBoard(), moves: level.moves, score: 0, ended: false };
+    state = { board: createBoard(), moves: level.moves, score: 0, ended: false,
+      combat: createCombat(state.combat.team, state.combat.upgrades, state.combat.renown) };
     chosen = null; save(); paint(state.board); updateStats();
     message.textContent = '新战局已开始。';
   });
+  root.querySelector('#cast-skill')!.addEventListener('click', async () => {
+    if (busy || gameOver()) return;
+    const result = castSkill(state.combat);
+    if (!result.used) return;
+    busy = true;
+    try {
+      state.combat = result.state;
+      await animateCombat(result.events);
+      state.ended = state.combat.outcome !== 'ongoing';
+      if (state.ended) message.textContent = `胜利！虎牢关敌军已全部击败。${state.score >= level.targetScore ? '战功高评价达成！' : ''}`;
+      updateStats(); save();
+    } finally { busy = false; }
+  });
   paint(state.board);
-  if (gameOver()) message.textContent = state.score >= level.targetScore ? '本关已获胜，可重新开局。' : '行动次数已用尽，可重新开局。';
+  if (gameOver()) message.textContent = state.combat.outcome === 'victory' ? '本关已获胜，可重新开局。' : '战斗已结束，可重新开局。';
 }

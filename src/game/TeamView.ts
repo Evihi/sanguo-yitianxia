@@ -1,0 +1,48 @@
+import heroes from '../data/combatHeroes.json' with { type: 'json' };
+import config from '../data/combat.json' with { type: 'json' };
+import { getCombat, setTeam, trainHero } from './BattleView';
+import './team.css';
+
+const roleNames = ['主将 · 主动技能', '副将 · 被动增益', '副将 · 被动增益'];
+
+export function teamMarkup(): string {
+  return `<main class="team-page"><div class="team-heading"><span>群英列阵 · 自由搭配</span><h1>排兵布阵</h1><p>选择一名主将、两名副将。所有武将开局解锁，任意势力均可并肩作战。</p></div><div id="team-root"></div></main>`;
+}
+
+export function mountTeam(root: HTMLElement, onConfirmed: () => void): void {
+  const panel = root.querySelector<HTMLElement>('#team-root')!;
+  let draft = [...getCombat().team] as [string, string, string];
+  let activeSlot = 0;
+  let feedback = '';
+  const draw = () => {
+    const combat = getCombat();
+    panel.innerHTML = `<div class="team-slots">${draft.map((id, index) => {
+      const hero = heroes.find((entry) => entry.id === id)!;
+      return `<button class="team-slot ${index === activeSlot ? 'active' : ''}" data-slot="${index}"><small>${roleNames[index]}</small><strong>${hero.name}</strong><span>${index === 0 ? hero.active.name : hero.passive.name}</span></button>`;
+    }).join('')}</div><div class="team-toolbar"><span>可用战功 <strong>${combat.renown}</strong></span><span>${feedback || '先点上方位置，再选下方武将。'}</span><button data-confirm-team>确认编队 · 进入战场</button></div>
+      <div class="team-grid">${heroes.map((hero) => {
+        const upgrade = combat.upgrades[hero.id] ?? { level: hero.active.level, stars: hero.stars };
+        const selected = draft.includes(hero.id);
+        return `<article class="team-card ${selected ? 'assigned' : ''}"><button class="team-pick" data-pick="${hero.id}"><span class="team-avatar">${hero.name[0]}</span><span class="team-card-name"><strong>${hero.name}</strong><small>${hero.title} · ${hero.faction === 'shu' ? '蜀汉' : hero.faction === 'wei' ? '魏国' : hero.faction === 'wu' ? '东吴' : '群雄'}</small></span><span class="team-assigned">${selected ? ['主将', '副将', '副将'][draft.indexOf(hero.id)] : '入队'}</span></button><p><b>主动</b> ${hero.active.name}：${hero.active.description}</p><p><b>被动</b> ${hero.passive.name}：${hero.passive.description}</p><div class="team-growth"><span>技能 Lv.${upgrade.level} · 星级 ${upgrade.stars}★</span><small>${hero.growth.focus}：每星 +${hero.growth.hpPerStar} 生命</small></div><div class="team-upgrades"><button data-upgrade="level" data-hero="${hero.id}" ${combat.renown < config.upgradeSkillCost || upgrade.level >= 5 ? 'disabled' : ''}>技能升级 ${config.upgradeSkillCost}</button><button data-upgrade="stars" data-hero="${hero.id}" ${combat.renown < config.upgradeStarCost || upgrade.stars >= 5 ? 'disabled' : ''}>升星 ${config.upgradeStarCost}</button></div></article>`;
+      }).join('')}</div>`;
+  };
+  panel.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (!button) return;
+    if (button.dataset.slot !== undefined) { activeSlot = Number(button.dataset.slot); feedback = ''; draw(); return; }
+    if (button.dataset.pick) {
+      const other = draft.indexOf(button.dataset.pick);
+      if (other >= 0) [draft[activeSlot], draft[other]] = [draft[other], draft[activeSlot]];
+      else draft[activeSlot] = button.dataset.pick;
+      activeSlot = (activeSlot + 1) % 3; feedback = ''; draw(); return;
+    }
+    if (button.dataset.upgrade && button.dataset.hero) {
+      const worked = trainHero(button.dataset.hero, button.dataset.upgrade as 'level' | 'stars');
+      feedback = worked ? '培养成功，战斗属性已提升。' : '战功不足或已达到最高等级。'; draw(); return;
+    }
+    if (button.hasAttribute('data-confirm-team') && window.confirm('确认编队后会重新开始当前关卡，是否出征？')) {
+      setTeam(draft); onConfirmed();
+    }
+  });
+  draw();
+}

@@ -1,0 +1,17 @@
+{
+  "playerBaseHp": 700,
+  "energyPerTile": 8,
+  "maxEnergy": 100,
+  "chainBonusPerLevel": 0.15,
+  "skillLevelBonus": 0.15,
+  "starPowerBonus": 0.08,
+  "upgradeSkillCost": 100,
+  "upgradeStarCost": 200,
+  "units": {
+    "infantry": {"damage": 30, "shield": 0},
+    "cavalry": {"damage": 46, "shield": 0},
+    "archer": {"damage": 34, "shield": 0, "armorPierce": 0.25},
+    "spear": {"damage": 36, "shield": 0, "versusCavalry": 1.5, "versusHeavyArmor": 1.5},
+    "shield": {"damage": 0, "shield": 30}
+  }
+}
