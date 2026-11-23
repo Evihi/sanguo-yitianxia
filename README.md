@@ -1,6 +1,6 @@
 # 三国·弈天下
 
-基于 Phaser 3、TypeScript 与 Vite 的三国题材网页手游。当前为第一阶段：项目框架、首页、势力选择和基础资料界面。消消乐战斗、关卡与武将技能效果将在后续阶段开发。
+基于 Phaser 3、TypeScript 与 Vite 的三国题材网页手游。第二阶段现已加入可玩的 7×7 三消首关：从首页选择势力，确认后点击「进入战场」。武将技能效果将在后续阶段开发。
 
 ## 启动
 
@@ -29,10 +29,12 @@ pnpm build
 
 - `src/main.ts`：界面、导航和按钮交互。
 - `src/game/`：Phaser 游戏入口与环境场景。
+- `src/game/match3.ts`：独立三消规则，包括匹配、特殊棋子、连锁、下落与重排。
+- `src/game/BattleView.ts`：战斗棋盘、触摸和鼠标交互、动画与本地战斗存档。
 - `src/state/progress.ts`：LocalStorage 存档、成就和设置。
 - `src/data/`：势力、武将与关卡 JSON 配置。
 - `src/style.css`、`public/landscape.svg`：响应式样式与水墨山河背景。
 - `tests/`：存档逻辑测试及本地 Chrome 浏览器冒烟测试。
 - `PROJECT_STATUS.md`：开发进度与下一阶段任务。
 
-存档键为 `sanguo-yitianxia-save-v1`。第一阶段只提供序章流程，不把尚未开发的战斗内容伪装成可玩关卡。
+势力存档键为 `sanguo-yitianxia-save-v1`，战斗存档键为 `sanguo-yitianxia-battle-v1`。首关「虎牢关前」的 20 步和 1200 分目标在 `src/data/levels.json` 中配置。

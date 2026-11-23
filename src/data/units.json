@@ -1,0 +1,7 @@
+[
+  {"id":"infantry","name":"步兵","icon":"♟","color":"#b9a06e"},
+  {"id":"cavalry","name":"骑兵","icon":"♞","color":"#c77a55"},
+  {"id":"archer","name":"弓兵","icon":"⌖","color":"#8db3a3"},
+  {"id":"spear","name":"枪兵","icon":"⚔","color":"#8babc6"},
+  {"id":"shield","name":"盾兵","icon":"⬡","color":"#c6ac7a"}
+]

@@ -48,7 +48,7 @@ async function waitFor(expression) {
 await call('Runtime.enable');
 await call('Log.enable');
 await call('Page.enable');
-await call('Page.addScriptToEvaluateOnNewDocument', { source: 'localStorage.removeItem("sanguo-yitianxia-save-v1")' });
+await call('Page.addScriptToEvaluateOnNewDocument', { source: 'localStorage.removeItem("sanguo-yitianxia-save-v1"); localStorage.removeItem("sanguo-yitianxia-battle-v1")' });
 await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await call('Page.navigate', { url: 'http://127.0.0.1:5173/' });
 await waitFor('document.querySelector(".hero-title-wrap h1")?.textContent.includes("弈天下")');
@@ -64,11 +64,43 @@ await evaluate('document.querySelector("button[data-select=shu]").click()');
 await evaluate('document.querySelector("button[data-action=confirm-faction]").click()');
 await waitFor('document.querySelector(".journey-page")?.textContent.includes("蜀汉")');
 assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-save-v1")).factionId'), 'shu');
+await evaluate('document.querySelector("button[data-view=battle]").click()');
+await waitFor('document.querySelectorAll("#battle-board .battle-tile").length === 49');
+writeFileSync('.browser-battle.png', Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+const battleWidth = await evaluate('({width:document.documentElement.scrollWidth, viewport:innerWidth})');
+assert.ok(battleWidth.width <= battleWidth.viewport, `battle overflow: ${JSON.stringify(battleWidth)}`);
+const move = await evaluate(`(() => {
+  const tiles = [...document.querySelectorAll('#battle-board .battle-tile')];
+  const board = Array.from({length:7},(_,r)=>Array.from({length:7},(_,c)=>tiles[r*7+c].getAttribute('aria-label')));
+  const matches = () => { for(let r=0;r<7;r++) for(let c=0;c<7;c++) {
+    if(c<5 && board[r][c]===board[r][c+1] && board[r][c]===board[r][c+2]) return true;
+    if(r<5 && board[r][c]===board[r+1][c] && board[r][c]===board[r+2][c]) return true;
+  } return false; };
+  const center = (r,c) => {const box=tiles[r*7+c].getBoundingClientRect();return {x:box.x+box.width/2,y:box.y+box.height/2};};
+  for(let r=0;r<7;r++) for(let c=0;c<7;c++) for(const [nr,nc] of [[r+1,c],[r,c+1]]) {
+    if(nr>=7||nc>=7) continue;
+    [board[r][c],board[nr][nc]]=[board[nr][nc],board[r][c]];
+    const valid=matches();
+    [board[r][c],board[nr][nc]]=[board[nr][nc],board[r][c]];
+    if(valid) return {a:center(r,c),b:center(nr,nc)};
+  }
+  return null;
+})()`);
+assert.ok(move, 'battle has an available move');
+for (const point of [move.a, move.b, move.a, move.b]) {
+  await call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  await call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+await waitFor('document.querySelector("#battle-moves")?.textContent === "19"');
+assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).moves'), 19);
 await evaluate('document.querySelector("button[data-view=achievements]").click()');
 await waitFor('document.querySelector(".achievement-card.unlocked") !== null');
 await evaluate('document.querySelector("button[data-view=settings]").click()');
 await evaluate('document.querySelector("button[data-action=toggle-sound]").click()');
 assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-save-v1")).soundEnabled'), false);
+await evaluate('window.confirm = () => true; document.querySelector("button[data-action=reset-progress]").click()');
+assert.equal(await evaluate('localStorage.getItem("sanguo-yitianxia-save-v1")'), null);
+assert.equal(await evaluate('localStorage.getItem("sanguo-yitianxia-battle-v1")'), null);
 await call('Emulation.setDeviceMetricsOverride', { width: 768, height: 1024, deviceScaleFactor: 1, mobile: true });
 const tablet = await evaluate('({width:document.documentElement.scrollWidth, viewport:innerWidth})');
 assert.ok(tablet.width <= tablet.viewport, `tablet overflow: ${JSON.stringify(tablet)}`);
@@ -81,4 +113,4 @@ await call('Input.dispatchMouseEvent', { type: 'mouseReleased', x: homeButton.x,
 await waitFor('document.querySelector(".home-layout") !== null');
 assert.deepEqual(errors, []);
 socket.close();
-console.log('Browser smoke passed: mobile/tablet/desktop layout, touch/mouse, Phaser canvas, navigation, faction save, achievement, settings, console.');
+console.log('Browser smoke passed: mobile/tablet/desktop layout, touch/mouse, battle swap and lock, Phaser canvas, saves, achievement, settings, console.');
