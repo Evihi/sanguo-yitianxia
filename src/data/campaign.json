@@ -1,0 +1,18 @@
+{
+  "starCosts": [
+    {"to":2,"shards":10,"material":5,"silver":150},
+    {"to":3,"shards":20,"material":8,"silver":260},
+    {"to":4,"shards":35,"material":12,"silver":420},
+    {"to":5,"shards":55,"material":18,"silver":650},
+    {"to":6,"shards":80,"material":25,"silver":950}
+  ],
+  "achievements": [
+    {"id":"first-battle","name":"初试锋芒","description":"完成首次有效消除","target":1,"metric":"battles","reward":{"silver":80,"material":2}},
+    {"id":"first-three-star","name":"完胜之章","description":"首次三星通关","target":1,"metric":"threeStars","reward":{"silver":120,"material":3}},
+    {"id":"clear-100","name":"百战之棋","description":"累计消除 100 枚棋子","target":100,"metric":"clears","reward":{"silver":160,"material":4}},
+    {"id":"chain-10","name":"连环妙计","description":"累计触发 10 次连锁","target":10,"metric":"chains","reward":{"silver":160,"material":4}},
+    {"id":"collect-12","name":"群英毕至","description":"拥有全部 12 名初始武将","target":12,"metric":"heroes","reward":{"silver":100,"material":3}},
+    {"id":"star-hero","name":"将星初升","description":"首次提升武将星级","target":1,"metric":"starUps","reward":{"silver":120,"material":3}},
+    {"id":"chapter-clear","name":"一方纪事","description":"完成任意势力的三个关卡","target":1,"metric":"chapters","reward":{"silver":220,"material":5}}
+  ]
+}

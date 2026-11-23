@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import heroes from '../src/data/combatHeroes.json' with { type: 'json' };
 import enemies from '../src/data/enemies.json' with { type: 'json' };
-import { createCombat, resolveTurn, castSkill, upgradeHero, type CombatState } from '../src/game/combat.ts';
+import { createCombat, resolveTurn, castSkill, upgradeHero, applyEarnedStar, type CombatState } from '../src/game/combat.ts';
 import { createBoard } from '../src/game/match3.ts';
 
 const team = ['guan-yu', 'zhou-yu', 'lv-bu'] as [string, string, string];
@@ -17,8 +17,22 @@ test('twelve unlocked heroes have unique active skills, passives and growth conf
     assert.ok(hero.active.description && hero.passive.description && hero.growth.focus);
     assert.ok(hero.active.level >= 1 && hero.stars >= 1);
   }
-  assert.deepEqual(enemies.map((enemy) => enemy.type), ['normal', 'elite', 'boss']);
+  assert.deepEqual(enemies.slice(0, 3).map((enemy) => enemy.type), ['normal', 'elite', 'boss']);
   assert.ok(enemies.every((enemy) => enemy.hp > 0 && enemy.attack > 0 && enemy.defense >= 0 && enemy.skill.name));
+});
+
+test('configured battle lineups and protect goal settle independently of default battle', () => {
+  const scenario = { enemyIds: ['yellow-scout', 'yellow-guard'], objective: { type: 'defeatAll' as const } };
+  const battle = createCombat(team, {}, 0, scenario);
+  assert.equal(battle.enemyHp, 230);
+  assert.equal(castSkill({ ...battle, enemyIndex: 1, enemyHp: 1, energy: 100 }).state.outcome, 'victory');
+  const protect = createCombat(team, {}, 0, { enemyIds: ['wu-raider'], objective: { type: 'protect', turns: 2, minHp: 1 } });
+  const first = resolveTurn(protect, [{ kind: 'shield', count: 3, chain: 1 }], 2).state;
+  assert.equal(first.outcome, 'ongoing');
+  const second = resolveTurn(first, [{ kind: 'shield', count: 3, chain: 1 }], 1).state;
+  assert.equal(second.outcome, 'victory');
+  assert.equal(second.turns, 2);
+  assert.equal(createCombat(team).enemyHp, enemies[0].hp);
 });
 
 test('team accepts cross-faction main and two deputies but rejects duplicates', () => {
@@ -73,17 +87,18 @@ test('skill level and star level strengthen effects', () => {
   assert.ok(dealt(enhanced) > dealt(basic));
 });
 
-test('training spends earned renown and upgrades actual hero level or stars', () => {
+test('skill training uses renown while earned stars increase actual battle attributes', () => {
   const initial = { ...createCombat(team), renown: 300 };
   const leveled = upgradeHero(initial, 'guan-yu', 'level');
   assert.equal(leveled.used, true);
   assert.equal(leveled.state.upgrades['guan-yu'].level, 2);
-  const starred = upgradeHero(leveled.state, 'guan-yu', 'stars');
+  assert.equal(upgradeHero(leveled.state, 'guan-yu', 'stars').used, false);
+  const starred = applyEarnedStar(leveled.state, 'guan-yu');
   assert.equal(starred.used, true);
   assert.equal(starred.state.upgrades['guan-yu'].stars, 2);
   assert.ok(starred.state.maxHp > initial.maxHp);
   assert.equal(createCombat(team, starred.state.upgrades).maxHp, starred.state.maxHp);
-  assert.equal(starred.state.renown, 0);
+  assert.equal(starred.state.renown, 200);
   assert.equal(initial.renown, 300);
 });
 

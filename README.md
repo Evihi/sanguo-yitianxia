@@ -1,6 +1,6 @@
 # 三国·弈天下
 
-基于 Phaser 3、TypeScript 与 Vite 的三国题材网页手游。第三阶段已加入三国战斗与武将系统：从首页选择势力，确认后点击「排兵布阵」，编成一名主将和两名副将，再进入 7×7 三消战场。
+基于 Phaser 3、TypeScript 与 Vite 的三国题材网页手游。选择魏、蜀、吴或群雄路线，按年代挑战各三关；可自由编成一名主将和两名副将，进入 7×7 三消战场。旧版「虎牢关前」保留为独立试炼。
 
 ## 启动
 
@@ -40,9 +40,14 @@ pnpm build
 - `src/game/combat.ts`：独立战斗结算，处理兵种伤害、护盾、技能、敌人反击与胜负。
 - `src/game/TeamView.ts`：跨势力编队、技能升级与升星。
 - `src/state/progress.ts`：LocalStorage 存档、成就和设置。
-- `src/data/`：势力、武将与关卡 JSON 配置。
+- `src/state/campaign.ts`：关卡解锁、星级、奖励、碎片、养成和成就存档。
+- `src/data/`：势力、武将、十二关、敌军、奖励与养成费用 JSON 配置。
 - `src/style.css`、`public/landscape.svg`：响应式样式与水墨山河背景。
 - `tests/`：存档逻辑测试及本地 Chrome 浏览器冒烟测试。
 - `PROJECT_STATUS.md`：开发进度与下一阶段任务。
 
-势力存档键为 `sanguo-yitianxia-save-v1`，战斗存档键为 `sanguo-yitianxia-battle-v1`。首关「虎牢关前」需在 20 步内击败普通敌兵、精英敌将和 Boss；1200 战功为高评价目标。武将、敌人、兵种伤害与升级消耗在 `src/data/` 的 JSON 文件中配置。
+势力设置、当前战斗和长期养成分别使用三个 LocalStorage 存档键：`sanguo-yitianxia-save-v1`、`sanguo-yitianxia-battle-v1`、`sanguo-yitianxia-campaign-v1`。老战斗存档会以「虎牢关前」旧版试炼继续；已有编队和武将升级会迁移到长期存档。
+
+关卡胜利后获得银两、通用培养材料和指定武将碎片；首次与重复通关奖励不同。武将升星需同时消耗三种资源，最高六星；技能升级继续使用战功。成就奖励需在成就页手动领取。设置中的「重置存档」有两次确认，会清除所有本机进度。
+
+四条路线的 12 关是首批测试内容，故事尚未推进到三分归晋。跨时代自由编队属于玩法，不表示这些武将史实上参加了所选关卡。

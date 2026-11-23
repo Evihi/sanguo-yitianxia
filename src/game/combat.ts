@@ -5,19 +5,24 @@ import type { Kind } from './match3.ts';
 
 export type Outcome = 'ongoing' | 'victory' | 'defeat';
 export type Upgrade = { level: number; stars: number };
+export type BattleObjective = { type: 'defeatAll' | 'defeatBoss' | 'gate' | 'protect'; turns?: number; minHp?: number };
 export type CombatEvent = { type: 'damage' | 'shield' | 'heal' | 'counterattack' | 'skill' | 'enemyDefeated' | 'victory' | 'defeat' | 'status'; amount: number; text: string };
 export interface CombatState {
   team: [string, string, string]; hp: number; maxHp: number; shield: number; energy: number;
   enemyIndex: number; enemyHp: number; enemyAttackDown: number; enemyStun: number;
   burnPower: number; burnTurns: number; damageBuff: number; counterReady: number;
   outcome: Outcome; upgrades: Record<string, Upgrade>; renown: number;
+  enemyIds?: string[]; objective?: BattleObjective; turns?: number;
 }
 export type ClearBatch = { kind: Kind; count: number; chain: number };
 export type CombatResult = { state: CombatState; events: CombatEvent[]; used?: boolean };
 type Hero = (typeof heroesData)[number];
 type Effect = Hero['active']['effects'][number] | Hero['passive']['effects'][number];
 const heroes = new Map<string, Hero>(heroesData.map((hero) => [hero.id, hero]));
-const copy = (state: CombatState): CombatState => ({ ...state, team: [...state.team] as CombatState['team'], upgrades: Object.fromEntries(Object.entries(state.upgrades).map(([id, value]) => [id, { ...value }])) });
+const enemyMap = new Map(enemies.map((enemy) => [enemy.id, enemy]));
+const defaultEnemyIds = enemies.slice(0, 3).map((enemy) => enemy.id);
+export function getEnemy(state: CombatState) { return enemyMap.get((state.enemyIds ?? defaultEnemyIds)[Math.min(state.enemyIndex, (state.enemyIds ?? defaultEnemyIds).length - 1)]) ?? enemies[0]; }
+const copy = (state: CombatState): CombatState => ({ ...state, team: [...state.team] as CombatState['team'], enemyIds: state.enemyIds?.slice(), objective: state.objective ? { ...state.objective } : undefined, upgrades: Object.fromEntries(Object.entries(state.upgrades).map(([id, value]) => [id, { ...value }])) });
 const hero = (id: string): Hero => { const value = heroes.get(id); if (!value) throw new Error(`Unknown hero: ${id}`); return value; };
 const upgradeOf = (state: CombatState, id: string): Upgrade => state.upgrades[id] ?? { level: hero(id).active.level, stars: hero(id).stars };
 const scaled = (state: CombatState, id: string, value: number) => value * (1 + (upgradeOf(state, id).stars - 1) * hero(id).growth.powerPerStar);
@@ -25,12 +30,16 @@ const passiveEffects = (state: CombatState) => state.team.slice(1).flatMap((id) 
 const sumPassive = (state: CombatState, type: string, kind?: Kind) => passiveEffects(state).filter(({ effect }) => effect.type === type && (!kind || !('kind' in effect) || effect.kind === kind)).reduce((sum, { id, effect }) => sum + scaled(state, id, 'value' in effect ? effect.value : 0), 0);
 const event = (events: CombatEvent[], type: CombatEvent['type'], amount: number, text: string) => { events.push({ type, amount, text }); };
 
-export function createCombat(team: [string, string, string], upgrades: Record<string, Upgrade> = {}, renown = 0): CombatState {
+export function createCombat(team: [string, string, string], upgrades: Record<string, Upgrade> = {}, renown = 0, scenario?: { enemyIds: string[]; objective: BattleObjective }): CombatState {
   if (team.length !== 3 || new Set(team).size !== 3) throw new Error('Team needs one main and two different deputies');
   team.forEach(hero);
+  if (scenario && (!scenario.enemyIds.length || scenario.enemyIds.some((id) => !enemyMap.has(id)))) throw new Error('Unknown or empty enemy lineup');
+  if (scenario?.objective.type === 'protect' && (!scenario.objective.turns || scenario.objective.turns < 1)) throw new Error('Protect objective requires turns');
+  const firstEnemy = enemyMap.get(scenario?.enemyIds[0] ?? defaultEnemyIds[0])!;
   const state: CombatState = { team: [...team], hp: config.playerBaseHp, maxHp: config.playerBaseHp, shield: 0, energy: 0,
-    enemyIndex: 0, enemyHp: enemies[0].hp, enemyAttackDown: 0, enemyStun: 0, burnPower: 0, burnTurns: 0,
-    damageBuff: 0, counterReady: 0, outcome: 'ongoing', upgrades: structuredClone(upgrades), renown };
+    enemyIndex: 0, enemyHp: firstEnemy.hp, enemyAttackDown: 0, enemyStun: 0, burnPower: 0, burnTurns: 0,
+    damageBuff: 0, counterReady: 0, outcome: 'ongoing', upgrades: structuredClone(upgrades), renown,
+    enemyIds: scenario?.enemyIds.slice(), objective: scenario?.objective ? { ...scenario.objective } : undefined, turns: 0 };
   state.maxHp += Math.round(sumPassive(state, 'maxHp'));
   state.maxHp += team.reduce((total, id) => total + (upgradeOf(state, id).stars - 1) * hero(id).growth.hpPerStar, 0);
   state.hp = state.maxHp;
@@ -41,8 +50,9 @@ export function createCombat(team: [string, string, string], upgrades: Record<st
 function dealDamage(state: CombatState, raw: number, events: CombatEvent[], pierce = 0): void {
   if (state.outcome !== 'ongoing' || raw <= 0) return;
   let remaining = Math.round(raw);
-  while (remaining > 0 && state.enemyIndex < enemies.length) {
-    const enemy = enemies[state.enemyIndex];
+  const enemyIds = state.enemyIds ?? defaultEnemyIds;
+  while (remaining > 0 && state.enemyIndex < enemyIds.length) {
+    const enemy = getEnemy(state);
     const amount = Math.max(1, Math.round(remaining - enemy.defense * (1 - pierce)));
     const dealt = Math.min(amount, state.enemyHp);
     state.enemyHp -= dealt;
@@ -53,8 +63,11 @@ function dealDamage(state: CombatState, raw: number, events: CombatEvent[], pier
     remaining = Math.max(0, amount - dealt);
     state.enemyIndex++;
     state.burnPower = 0; state.burnTurns = 0; state.enemyAttackDown = 0; state.enemyStun = 0;
-    if (state.enemyIndex === enemies.length) { state.outcome = 'victory'; event(events, 'victory', 0, '虎牢关已平定！'); break; }
-    state.enemyHp = enemies[state.enemyIndex].hp;
+    if (state.enemyIndex === enemyIds.length) {
+      if (state.objective?.type === 'protect') state.enemyIndex = 0;
+      else { state.outcome = 'victory'; event(events, 'victory', 0, '战斗目标已完成！'); break; }
+    }
+    state.enemyHp = getEnemy(state).hp;
     if (!remaining) break;
   }
 }
@@ -62,7 +75,7 @@ function dealDamage(state: CombatState, raw: number, events: CombatEvent[], pier
 function counterattack(state: CombatState, events: CombatEvent[]): void {
   if (state.outcome !== 'ongoing') return;
   if (state.enemyStun > 0) { state.enemyStun--; event(events, 'status', 0, '敌人被震慑，无法反击'); return; }
-  const enemy = enemies[state.enemyIndex];
+  const enemy = getEnemy(state);
   let raw = enemy.attack;
   if (enemy.skill.type === 'strike') raw += enemy.skill.power;
   if (enemy.skill.type === 'drain') raw += enemy.skill.power;
@@ -93,7 +106,7 @@ export function resolveTurn(input: CombatState, clears: ClearBatch[], remainingM
       if (unit.damage) {
         let damage = unit.damage * chain * boost;
         if (clear.kind === 'spear') {
-          const tags = enemies[state.enemyIndex].tags;
+          const tags = getEnemy(state).tags;
           if (tags.includes('cavalry')) damage *= config.units.spear.versusCavalry;
           if (tags.includes('heavyArmor')) damage *= config.units.spear.versusHeavyArmor;
         }
@@ -115,6 +128,12 @@ export function resolveTurn(input: CombatState, clears: ClearBatch[], remainingM
     const recovery = Math.round(sumPassive(state, 'healOnTurn'));
     if (recovery) { state.hp = Math.min(state.maxHp, state.hp + recovery); event(events, 'heal', recovery, `副将回复 ${recovery} 生命`); }
     counterattack(state, events);
+  }
+  if (state.outcome === 'ongoing') {
+    state.turns = (state.turns ?? 0) + 1;
+    if (state.objective?.type === 'protect' && state.turns >= (state.objective.turns ?? Infinity) && state.hp >= (state.objective.minHp ?? 1)) {
+      state.outcome = 'victory'; event(events, 'victory', 0, '主将坚守成功！');
+    }
   }
   if (state.outcome === 'ongoing' && remainingMoves <= 0) { state.outcome = 'defeat'; event(events, 'defeat', 0, '行动次数用尽'); }
   return { state, events };
@@ -150,17 +169,28 @@ export function castSkill(input: CombatState): CombatResult {
 export function upgradeHero(input: CombatState, id: string, type: 'level' | 'stars'): CombatResult {
   hero(id);
   const state = copy(input), events: CombatEvent[] = [];
-  const cost = type === 'level' ? config.upgradeSkillCost : config.upgradeStarCost;
+  if (type === 'stars') return { state, events, used: false };
+  const cost = config.upgradeSkillCost;
   const current = upgradeOf(state, id);
-  if (state.renown < cost || current[type] >= 5) return { state, events, used: false };
+  if (state.renown < cost || current.level >= 5) return { state, events, used: false };
   state.renown -= cost;
-  state.upgrades[id] = { ...current, [type]: current[type] + 1 };
-  if (type === 'stars' && state.team.includes(id)) {
+  state.upgrades[id] = { ...current, level: current.level + 1 };
+  event(events, 'status', 0, `${hero(id).name}技能升级成功`);
+  return { state, events, used: true };
+}
+
+export function applyEarnedStar(input: CombatState, id: string): CombatResult {
+  hero(id);
+  const state = copy(input), events: CombatEvent[] = [];
+  const current = upgradeOf(state, id);
+  if (current.stars >= 6) return { state, events, used: false };
+  state.upgrades[id] = { ...current, stars: current.stars + 1 };
+  if (state.team.includes(id)) {
     const nextMaxHp = config.playerBaseHp + Math.round(sumPassive(state, 'maxHp'))
       + state.team.reduce((total, member) => total + (upgradeOf(state, member).stars - 1) * hero(member).growth.hpPerStar, 0);
     state.hp += nextMaxHp - state.maxHp;
     state.maxHp = nextMaxHp;
   }
-  event(events, 'status', 0, `${hero(id).name}${type === 'stars' ? '升星' : '技能升级'}成功`);
+  event(events, 'status', 0, `${hero(id).name}升至 ${current.stars + 1} 星`);
   return { state, events, used: true };
 }

@@ -1,10 +1,13 @@
 import './style.css';
 import factionsData from './data/factions.json' with { type: 'json' };
 import heroesData from './data/combatHeroes.json' with { type: 'json' };
+import heroProfiles from './data/heroProfiles.json' with { type: 'json' };
 import { createGame } from './game/createGame';
-import { battleMarkup, mountBattle, resetBattle } from './game/BattleView';
+import { battleMarkup, mountBattle, resetBattle, selectLevel, getBattleLevelId } from './game/BattleView';
 import { teamMarkup, mountTeam } from './game/TeamView';
 import { createProgressStore } from './state/progress';
+import { achievementConfigs, createCampaignStore, firstLevel, isUnlocked, levelsFor } from './state/campaign';
+import './game/campaign-ui.css';
 
 type View = 'home' | 'factions' | 'heroes' | 'achievements' | 'settings' | 'journey' | 'battle' | 'team';
 type Faction = (typeof factionsData)[number];
@@ -12,6 +15,7 @@ type Faction = (typeof factionsData)[number];
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Missing app root');
 const store = createProgressStore(window.localStorage);
+const campaign = createCampaignStore(window.localStorage);
 let view: View = 'home';
 let selectedId = store.load().factionId ?? factionsData[0].id;
 let heroFilter = 'all';
@@ -51,13 +55,13 @@ function shell(content: string, active: View = view): string {
     <nav class="desktop-nav" aria-label="主导航">
       <button data-view="home" class="${active === 'home' ? 'active' : ''}">首页</button>
       <button data-view="factions" class="${active === 'factions' ? 'active' : ''}">势力</button>
-      ${store.load().factionId ? `<button data-view="battle" class="${active === 'battle' ? 'active' : ''}">战场</button>` : ''}
+      ${store.load().factionId ? `<button data-view="journey" class="${active === 'journey' ? 'active' : ''}">关卡</button><button data-view="battle" class="${active === 'battle' ? 'active' : ''}">战场</button>` : ''}
       ${store.load().factionId ? `<button data-view="team" class="${active === 'team' ? 'active' : ''}">编队</button>` : ''}
       <button data-view="heroes" class="${active === 'heroes' ? 'active' : ''}">武将图鉴</button>
       <button data-view="achievements" class="${active === 'achievements' ? 'active' : ''}">成就</button>
       <button data-view="settings" class="${active === 'settings' ? 'active' : ''}">设置</button>
     </nav>
-  </header>${content}<footer class="footer"><span>三国 · 弈天下</span><span>壹 · 初入山河</span><span>第一阶段 / 项目序章</span></footer>`;
+  </header>${content}<footer class="footer"><span>三国 · 弈天下</span><span>四方历史路线 · 首批十二关</span><span>第四阶段 / 历史与养成</span></footer>`;
 }
 
 function renderHome(): string {
@@ -68,7 +72,7 @@ function renderHome(): string {
       <div class="hero-title-wrap"><span class="vertical-note">以天地为盘<br>落子定乾坤</span><h1>三国<span class="title-dot">·</span><br><em>弈天下</em></h1></div>
       <p class="hero-lead">山河为局，群雄为子。</p>
       <p class="hero-description">风起汉末，天下如棋。择一方所向，与群英同赴这场未完的山河之约。</p>
-      <div class="hero-actions"><button class="primary-button" data-view="factions"><span class="button-seal">启</span><span>${saved ? '继续旅程' : '开始游戏'}<small>${saved ? `已选择${saved.name} · 查看势力` : '选择势力 · 开启序章'}</small></span><span class="button-chevron">›</span></button><button class="text-button" data-view="heroes">阅武将图鉴 <span>›</span></button></div>
+      <div class="hero-actions"><button class="primary-button" data-view="${saved ? 'journey' : 'factions'}"><span class="button-seal">启</span><span>${saved ? '继续旅程' : '开始游戏'}<small>${saved ? `已选择${saved.name} · 查看关卡` : '选择势力 · 开启序章'}</small></span><span class="button-chevron">›</span></button><button class="text-button" data-view="heroes">阅武将图鉴 <span>›</span></button></div>
       <div class="home-meta"><span>◎ 四方势力</span><span>◎ 十二位名将</span><span>◎ 本地存档</span></div>
     </section>
     <aside class="hero-art" aria-label="水墨城楼与战旗插画"><div class="art-frame"><div class="art-inner"><span class="art-topline">THE REALM AWAITS</span><div class="art-title">江山<br>如画</div><span class="art-seal">天下</span><span class="art-bottomline">一念既起 · 万山无阻</span></div></div><div class="art-caption">卷 · 壹　乱世初启</div></aside>
@@ -90,24 +94,28 @@ function renderFactions(): string {
 
 function renderHeroes(): string {
   const filtered = heroFilter === 'all' ? heroesData : heroesData.filter((hero) => hero.faction === heroFilter);
+  const profile = campaign.load();
   return shell(`<main class="page-content">${pageIntro('HEROES OF THE REALM · 群英列传', '武将图鉴', '十二名武将全部开局解锁。主将释放主动技，副将提供被动增益。')}
     <div class="filter-row" role="group" aria-label="按势力筛选"><button data-filter="all" class="${heroFilter === 'all' ? 'active' : ''}">全部</button>${factionsData.map((faction) => `<button data-filter="${faction.id}" class="${heroFilter === faction.id ? 'active' : ''}">${faction.name}</button>`).join('')}</div>
-    <div class="hero-grid">${filtered.map((hero) => { const faction = factionById(hero.faction)!; return `<article class="hero-card" style="--faction-color:${faction.color}"><div class="hero-card-head"><span class="hero-avatar">${hero.name.slice(0, 1)}</span><span class="hero-faction">${faction.name}</span></div><h2>${hero.name}</h2><p class="hero-title">${hero.title} · ${hero.role}</p><div class="hero-card-line"></div><p><b>主动技能</b> ${hero.active.name}</p><p><b>副将被动</b> ${hero.passive.name}</p><small>${hero.growth.focus}成长 · ${hero.active.description}</small></article>`; }).join('')}</div>
+    <div class="hero-grid">${filtered.map((hero) => { const faction = factionById(hero.faction)!; const lore = heroProfiles[hero.id as keyof typeof heroProfiles]; const upgrade = profile.upgrades[hero.id] ?? { level: hero.active.level, stars: hero.stars }; return `<article class="hero-card hero-detail-card" style="--faction-color:${faction.color};--portrait-accent:${lore.accent}"><div class="hero-card-head"><span class="hero-portrait" role="img" aria-label="${hero.name}水墨头像"><i></i><b>${lore.portrait}</b></span><span class="hero-faction">${faction.name} · ${lore.quality}</span></div><h2>${hero.name} <small>${'★'.repeat(upgrade.stars)}${'☆'.repeat(6 - upgrade.stars)}</small></h2><p class="hero-title">${hero.title} · ${hero.role}</p><div class="hero-card-line"></div><p><b>属性</b> 生命成长 +${(upgrade.stars - 1) * hero.growth.hpPerStar} · 技能强化 +${Math.round((upgrade.stars - 1) * hero.growth.powerPerStar * 100)}%</p><p><b>主动 Lv.${upgrade.level}</b> ${hero.active.name}：${hero.active.description}</p><p><b>副将被动</b> ${hero.passive.name}：${hero.passive.description}</p><small>${lore.bio}</small><small>专属碎片 ${profile.shards[hero.id] ?? 0} · ${hero.growth.focus}成长</small></article>`; }).join('')}</div>
   </main>`, 'heroes');
 }
 
 function renderAchievements(): string {
   const unlocked = store.load().achievements.includes('first-allegiance');
+  const profile = campaign.load();
+  const total = achievementConfigs.length + 1, achieved = profile.achievements.length + Number(unlocked);
   return shell(`<main class="page-content narrow-page">${pageIntro('CHRONICLE · 行旅纪事', '成就系统', '每一次决定，都将成为你在天下棋局中留下的印记。')}
-    <div class="achievement-summary"><span class="summary-number">${unlocked ? '01' : '00'}<small> / 01</small></span><div><strong>已达成成就</strong><p>新的篇章开放后，将有更多成就等待解锁。</p></div></div>
+    <div class="achievement-summary"><span class="summary-number">${String(achieved).padStart(2, '0')}<small> / ${String(total).padStart(2, '0')}</small></span><div><strong>已达成成就</strong><p>已完成的成就可领取银两与培养材料。</p></div></div>
     <article class="achievement-card ${unlocked ? 'unlocked' : ''}"><div class="achievement-icon">${unlocked ? '印' : '锁'}</div><div><span class="detail-label">${unlocked ? '已解锁' : '尚未解锁'}</span><h2>初定盟约</h2><p>首次选择并加入一个势力。</p></div><span class="achievement-status">${unlocked ? '已达成' : '待完成'}</span></article>
+    <div class="achievement-list">${achievementConfigs.map((entry) => { const done = profile.achievements.includes(entry.id), claimed = profile.claimed.includes(entry.id); const progress = Math.min(entry.target, profile.counters[entry.metric as keyof typeof profile.counters] ?? 0); return `<article class="achievement-card ${done ? 'unlocked' : ''}"><div class="achievement-icon">${done ? '印' : '锁'}</div><div><span class="detail-label">${progress} / ${entry.target}</span><h2>${entry.name}</h2><p>${entry.description} · 银两 ${entry.reward.silver} / 材料 ${entry.reward.material}</p></div><button class="achievement-claim" data-claim="${entry.id}" ${!done || claimed ? 'disabled' : ''}>${claimed ? '已领取' : done ? '领取' : '未达成'}</button></article>`; }).join('')}</div>
   </main>`, 'achievements');
 }
 
 function renderSettings(): string {
   const progress = store.load();
   return shell(`<main class="page-content narrow-page">${pageIntro('SETTINGS · 调整行囊', '游戏设置', '你的偏好与旅程进度保存在当前浏览器。')}
-    <section class="settings-panel"><div class="setting-row"><div><h2>界面音效</h2><p>点击操作时播放轻柔提示音</p></div><button class="toggle ${progress.soundEnabled ? 'on' : ''}" data-action="toggle-sound" role="switch" aria-checked="${progress.soundEnabled}" aria-label="界面音效"><span></span></button></div><div class="setting-row"><div><h2>本地存档</h2><p>${progress.factionId ? `当前势力：${factionById(progress.factionId)?.name}` : '尚未选择势力'}</p></div><button class="outline-button" data-action="reset-progress">重置存档</button></div></section>
+    <section class="settings-panel"><div class="setting-row"><div><h2>界面音效</h2><p>点击操作时播放轻柔提示音</p></div><button class="toggle ${progress.soundEnabled ? 'on' : ''}" data-action="toggle-sound" role="switch" aria-checked="${progress.soundEnabled}" aria-label="界面音效"><span></span></button></div><div class="setting-row"><div><h2>本地存档</h2><p>${progress.factionId ? `当前势力：${factionById(progress.factionId)?.name}` : '尚未选择势力'} · 银两 ${campaign.load().silver} · 材料 ${campaign.load().material}</p></div><button class="outline-button" data-action="reset-progress">重置存档</button></div></section>
     <p class="settings-note">存档仅保存在此设备的浏览器中。清除浏览器数据也会移除存档。</p>
   </main>`, 'settings');
 }
@@ -115,7 +123,9 @@ function renderSettings(): string {
 function renderJourney(): string {
   const faction = factionById(store.load().factionId);
   if (!faction) { view = 'factions'; return renderFactions(); }
-  return shell(`<main class="page-content journey-page"><div class="journey-seal" style="--faction-color:${faction.color}">${faction.emblem}</div><div class="eyebrow"><span class="eyebrow-line"></span> THE JOURNEY BEGINS</div><h1>一诺既定，<br>山河待弈。</h1><p>你已加入<strong>${faction.name}</strong>。这份选择已写入本地存档，并解锁成就「初定盟约」。</p><div class="journey-note">首关「虎牢关前」已开启：编成一主将、两副将，消除兵种迎战守关敌军。</div><div class="journey-actions"><button class="primary-button compact" data-view="team">排兵布阵 <span class="button-chevron">›</span></button><button class="text-button" data-view="battle">继续战斗</button><button class="text-button" data-view="heroes">查看武将图鉴</button><button class="text-button" data-view="factions">重新选择势力</button></div></main>`, 'factions');
+  const profile = campaign.load();
+  const route = levelsFor(faction.id);
+  return shell(`<main class="page-content campaign-page"><div class="eyebrow"><span class="eyebrow-line"></span> HISTORICAL ROUTE · 四方纪事</div><h1>${faction.name} · 历史路线</h1><p>按年代推进首批三关。全部四条路线均可选择；本版剧情止于三国时期，归晋篇章留待后续。</p><div class="campaign-resource">银两 <b>${profile.silver}</b> · 培养材料 <b>${profile.material}</b> · 已完成 <b>${route.filter((entry) => profile.records[entry.id]).length} / 3</b></div><div class="campaign-grid">${route.map((level, index) => { const locked = !isUnlocked(profile, level.id), record = profile.records[level.id], active = getBattleLevelId() === level.id; return `<article class="campaign-card ${locked ? 'locked' : ''}" style="--faction-color:${faction.color}"><span class="campaign-year">公元 ${level.year} 年 · 第 ${index + 1} 关</span><h2>${level.name}</h2><p>${level.background}</p><p class="campaign-perspective">${level.perspective}</p><div class="campaign-goal">目标：${level.objective.text} · ${level.moves} 步</div><div class="campaign-reward">首次奖励：银两 ${level.firstRewards.silver} · 材料 ${level.firstRewards.material}</div><button data-level="${level.id}" ${locked ? 'disabled' : ''}>${locked ? '通关前一关解锁' : record ? `${'★'.repeat(record.stars)}${'☆'.repeat(3 - record.stars)} · 再次挑战` : active ? '继续当前战斗' : '出征'}</button></article>`; }).join('')}</div><div class="legacy-trial"><div><strong>旧版试炼 · 虎牢关前</strong><p>保留原版 20 步三阵战斗，作为独立挑战；不计入历史路线进度。</p></div><button data-level="opening">${profile.records.opening ? '再次挑战' : '进入试炼'}</button></div><div class="journey-actions"><button class="primary-button compact" data-view="team">排兵布阵 <span class="button-chevron">›</span></button><button class="text-button" data-view="battle">当前战斗</button><button class="text-button" data-view="factions">切换势力</button></div></main>`, 'journey');
 }
 
 function renderBattle(): string {
@@ -141,13 +151,20 @@ screen.addEventListener('click', (event) => {
   const button = target.closest<HTMLButtonElement>('button');
   if (!button) return;
   playTap();
+  if (button.dataset.level) {
+    if (selectLevel(button.dataset.level)) { view = 'battle'; render(); }
+    return;
+  }
+  if (button.dataset.claim) { campaign.claimAchievement(button.dataset.claim); render(); return; }
   if (button.dataset.view) { view = button.dataset.view as View; render(); return; }
   if (button.dataset.select) { selectedId = button.dataset.select; render(); return; }
   if (button.dataset.filter) { heroFilter = button.dataset.filter; render(); return; }
   if (button.dataset.action === 'confirm-faction') {
     try {
-      if (store.load().factionId && store.load().factionId !== selectedId) resetBattle();
-      store.chooseFaction(selectedId); view = 'journey'; render();
+      const changed = store.load().factionId !== selectedId;
+      store.chooseFaction(selectedId);
+      if (changed) resetBattle();
+      view = 'journey'; render();
     }
     catch (error) { window.alert(`存档失败：${error instanceof Error ? error.message : '未知错误'}`); }
   }
@@ -155,8 +172,8 @@ screen.addEventListener('click', (event) => {
     try { store.setSoundEnabled(!store.load().soundEnabled); render(); }
     catch (error) { window.alert(`设置保存失败：${error instanceof Error ? error.message : '未知错误'}`); }
   }
-  if (button.dataset.action === 'reset-progress' && window.confirm('确定清除当前势力选择、成就和设置吗？')) {
-    try { store.reset(); resetBattle(); selectedId = factionsData[0].id; render(); }
+  if (button.dataset.action === 'reset-progress' && window.confirm('确定重置本机所有关卡、武将养成、资源、成就与设置吗？') && window.confirm('二次确认：此操作无法撤销。确定永久清除本机存档吗？')) {
+    try { store.reset(); campaign.reset(); resetBattle(); selectedId = factionsData[0].id; view = 'settings'; render(); }
     catch (error) { window.alert(`存档重置失败：${error instanceof Error ? error.message : '未知错误'}`); }
   }
 });

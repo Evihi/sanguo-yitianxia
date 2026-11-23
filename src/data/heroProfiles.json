@@ -1,0 +1,14 @@
+{
+  "liu-bei":{"quality":"传说","bio":"蜀汉开创者，重信义、善用人，联结各方力量。","portrait":"仁","accent":"#9dbb79"},
+  "guan-yu":{"quality":"传说","bio":"刘备麾下名将，以勇武和忠义闻名。","portrait":"义","accent":"#b85945"},
+  "zhang-fei":{"quality":"史诗","bio":"刘备麾下猛将，长坂桥之事流传后世。","portrait":"勇","accent":"#b89667"},
+  "zhao-yun":{"quality":"史诗","bio":"常山名将，长坂之战护卫刘备家眷。","portrait":"胆","accent":"#a1b8c6"},
+  "cao-cao":{"quality":"传说","bio":"东汉末年重要政治家、军事家，奠定曹魏基业。","portrait":"雄","accent":"#a9b6cf"},
+  "xiahou-dun":{"quality":"史诗","bio":"曹操宗族重将，长期统军镇守。","portrait":"烈","accent":"#bd917c"},
+  "zhang-liao":{"quality":"史诗","bio":"曹魏名将，合肥之战以少量兵力击退吴军攻势。","portrait":"袭","accent":"#91b5b8"},
+  "sun-quan":{"quality":"传说","bio":"继承江东基业，与刘备联盟抗曹，建立吴国。","portrait":"江","accent":"#ddaa79"},
+  "zhou-yu":{"quality":"传说","bio":"孙吴名将，赤壁之战的重要统帅。","portrait":"火","accent":"#c99a83"},
+  "sun-shangxiang":{"quality":"史诗","bio":"孙权之妹，后与刘备联姻；史籍对其军旅活动记载有限。","portrait":"姬","accent":"#d09eaa"},
+  "lv-bu":{"quality":"传说","bio":"汉末武将，以骁勇著称，最终败于下邳。","portrait":"无","accent":"#c78575"},
+  "dong-zhuo":{"quality":"史诗","bio":"汉末权臣，控制朝廷，引发讨董联军。","portrait":"暴","accent":"#a58d78"}
+}
