@@ -15,6 +15,12 @@ pnpm dev
 
 打开终端显示的本地网址，默认是 `http://127.0.0.1:5173/`。
 
+### 在手机上试玩（同一 Wi-Fi）
+
+让手机和电脑连接同一 Wi-Fi，在电脑项目目录运行 `pnpm dev:lan`。查看终端的 `Network` 地址，使用手机浏览器打开该地址。电脑需要保持开机，开发服务器窗口需要保持运行；如 Windows 防火墙询问，请仅允许专用网络访问。手机和电脑各自保存本地进度，存档不会自动同步。
+
+手机若无法访问，请确认不是访客网络或启用了设备隔离；需要在不同网络下访问时，应将 `dist/` 部署到公网静态托管平台。
+
 在本项目使用的受限 Windows 环境中，`pnpm` 的全局存储目录可能无法创建链接。可改用 `pnpm install --store-dir .pnpm-store` 安装，之后直接运行 `node_modules/.bin/vite`；Windows PowerShell 可运行 `.\node_modules\.bin\vite.CMD`。
 
 ## 检查

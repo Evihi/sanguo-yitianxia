@@ -3,6 +3,7 @@ node_modules/
 .browser-profile/
 .browser-cdp/
 .browser-direct/
+.browser-*/
 .browser-*.png
 dist/
 .vite/
