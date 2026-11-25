@@ -80,6 +80,11 @@ assert.equal(await evaluate('Promise.all([...document.querySelectorAll(".hero-de
 await waitFor('[...document.querySelectorAll(".hero-detail-card .art-portrait img")].slice(0,2).every(image => image.complete && image.naturalWidth > 0)');
 writeFileSync('.browser-gallery.png', Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 assert.equal(await evaluate('(() => { const wrapper=document.createElement("span"); wrapper.className="art-portrait"; wrapper.innerHTML="<span class=portrait-fallback>测</span><img>"; document.querySelector("#screen").append(wrapper); wrapper.querySelector("img").dispatchEvent(new Event("error")); const passed=wrapper.classList.contains("portrait-missing") && !wrapper.querySelector("img"); wrapper.remove(); return passed; })()'), true);
+assert.equal(await evaluate('document.querySelector(".hero-training-entry button")?.textContent.includes("武将培养")'), true);
+await evaluate('document.querySelector("button[data-train=liu-bei]").click()');
+await waitFor('document.querySelector(".team-cultivation-intro") !== null');
+await waitFor('document.querySelector(".team-card[data-hero-card=liu-bei]")?.getBoundingClientRect().top < 40');
+assert.equal(await evaluate('document.querySelector(".team-card[data-hero-card=liu-bei] button[data-upgrade=stars]") !== null'), true);
 await evaluate('document.querySelector("button[data-view=journey]").click()');
 await waitFor('document.querySelector(".campaign-page") !== null');
 await evaluate('document.querySelector("button[data-view=team]").click()');

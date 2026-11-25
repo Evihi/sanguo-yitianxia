@@ -30,3 +30,11 @@ button{transition:filter .17s,transform .17s,box-shadow .17s}button:not(:disable
 @keyframes impact-rise{0%{opacity:0;transform:translateY(18px) scale(.8)}25%{opacity:1}100%{opacity:0;transform:translateY(-22px) scale(1.1)}}@keyframes boss-hit{25%,75%{transform:translateX(-7px) scale(1.03);filter:brightness(1.4)}50%{transform:translateX(7px)}}@keyframes result-reveal{from{opacity:0;transform:scale(1.04)}to{opacity:1;transform:scale(1)}}
 @media(max-width:600px){.hero-detail-card,.campaign-card,.team-card{border-width:1px}.battle-heading-actions{flex-direction:column}.battle-pause{font-size:11px;padding:9px}.battle-impact{font-size:18px}}
 @media(prefers-reduced-motion:reduce){.battle-impact.show,.combat-enemy.boss-hit,.battle-result{animation:none}.loading-curtain{transition:none}}
+.hero-training-entry,.team-cultivation-intro{background:linear-gradient(135deg,#ecdfc3,#cdb68f);border:2px solid #ab885a;box-shadow:inset 0 0 0 4px #3b30221c,0 10px 24px #09141166;color:#29312b}
+.hero-training-entry{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:15px 20px;margin:0 0 22px}
+.hero-training-entry strong{display:block;font:700 22px 'Noto Serif SC',serif}.hero-training-entry span{display:block;font-size:12px;line-height:1.6;margin-top:4px}
+.hero-training-entry button,.hero-train-button{border:1px solid #9b6a44;background:#954436;color:#fff0d4;padding:10px 14px}
+.hero-train-button{display:block;width:100%;text-align:center;font-size:12px;margin:5px 0 11px}
+.team-cultivation-intro{padding:15px 20px;margin:7px 0 16px}.team-cultivation-intro h2{font:700 25px 'Noto Serif SC',serif;margin:0 0 4px}.team-cultivation-intro p{font-size:12px;line-height:1.6;margin:0}
+.team-card[data-hero-card]{scroll-margin-top:15px}.team-upgrade-note{font-size:11px;line-height:1.5;margin-top:7px;color:#70463a}.team-upgrades button:disabled{opacity:.72}
+@media(max-width:600px){.hero-training-entry{padding:13px}.hero-training-entry button{width:100%}.team-cultivation-intro{padding:13px}.team-upgrade-note{font-size:10px}}
