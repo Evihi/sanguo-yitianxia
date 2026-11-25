@@ -9,6 +9,8 @@ import { createProgressStore } from './state/progress';
 import { achievementConfigs, createCampaignStore, firstLevel, isUnlocked, levelsFor } from './state/campaign';
 import { backgroundFor, mountArtFallback, portraitMarkup } from './game/art';
 import { playSfx, startMusic, stopMusic } from './game/audio';
+import { mountSaveRecovery, saveRecoveryMarkup } from './game/saveRecovery';
+import { BACKUP_KEY } from './state/saveTransfer';
 import './game/campaign-ui.css';
 import './game/art.css';
 import './game/phase5.css';
@@ -23,6 +25,7 @@ const campaign = createCampaignStore(window.localStorage);
 let view: View = 'home';
 let selectedId = store.load().factionId ?? factionsData[0].id;
 let heroFilter = 'all';
+let cleanupRecovery = () => {};
 
 app.innerHTML = `<div class="landscape" aria-hidden="true"></div><div id="phaser-layer" aria-hidden="true"></div><div id="screen"></div><div id="loading-curtain" class="loading-curtain" aria-live="polite"><span>三国 · 弈天下</span><b>山河为局，正在启卷</b></div>`;
 const screen = document.querySelector<HTMLDivElement>('#screen')!;
@@ -61,7 +64,7 @@ function renderHome(): string {
       <div class="hero-title-wrap"><span class="vertical-note">以天地为盘<br>落子定乾坤</span><h1>三国<span class="title-dot">·</span><br><em>弈天下</em></h1></div>
       <p class="hero-lead">山河为局，群雄为子。</p>
       <p class="hero-description">风起汉末，天下如棋。择一方所向，与群英同赴这场未完的山河之约。</p>
-      <div class="hero-actions"><button class="primary-button" data-view="${saved ? 'journey' : 'factions'}"><span class="button-seal">启</span><span>${saved ? '继续旅程' : '开始游戏'}<small>${saved ? `已选择${saved.name} · 查看关卡` : '选择势力 · 开启序章'}</small></span><span class="button-chevron">›</span></button><button class="text-button" data-view="heroes">阅武将图鉴 <span>›</span></button></div>
+      <div class="hero-actions"><button class="primary-button" data-view="${saved ? 'journey' : 'factions'}"><span class="button-seal">启</span><span>${saved ? '继续旅程' : '开始游戏'}<small>${saved ? `已选择${saved.name} · 查看关卡` : '选择势力 · 开启序章'}</small></span><span class="button-chevron">›</span></button><button class="text-button" data-view="heroes">阅武将图鉴 <span>›</span></button>${saved ? '' : '<button class="text-button" data-view="settings">找回旧存档 ›</button>'}</div>
       <div class="home-meta"><span>◎ 四方势力</span><span>◎ 十二位名将</span><span>◎ 本地存档</span></div>
     </section>
     <aside class="hero-art" aria-label="水墨城楼与战旗插画"><div class="art-frame"><div class="art-inner"><span class="art-topline">THE REALM AWAITS</span><div class="art-title">江山<br>如画</div><span class="art-seal">天下</span><span class="art-bottomline">一念既起 · 万山无阻</span></div></div><div class="art-caption">卷 · 壹　乱世初启</div></aside>
@@ -105,7 +108,7 @@ function renderAchievements(): string {
 function renderSettings(): string {
   const progress = store.load();
   return shell(`<main class="page-content narrow-page">${pageIntro('SETTINGS · 调整行囊', '游戏设置', '你的偏好与旅程进度保存在当前浏览器。')}
-    <section class="settings-panel"><div class="setting-row"><div><h2>游戏音效</h2><p>交换、消除、技能和战斗提示音</p></div><button class="toggle ${progress.soundEnabled ? 'on' : ''}" data-action="toggle-sound" role="switch" aria-checked="${progress.soundEnabled}" aria-label="游戏音效"><span></span></button></div><div class="setting-row"><div><h2>背景音乐</h2><p>轻柔循环配乐，默认关闭</p></div><button class="toggle ${progress.musicEnabled ? 'on' : ''}" data-action="toggle-music" role="switch" aria-checked="${progress.musicEnabled}" aria-label="背景音乐"><span></span></button></div><div class="setting-row"><div><h2>新手教学</h2><p>重新查看三消与战斗操作说明</p></div><button class="outline-button" data-action="replay-tutorial" ${progress.factionId ? '' : 'disabled'}>重看教学</button></div><div class="setting-row"><div><h2>本地存档</h2><p>${progress.factionId ? `当前势力：${factionById(progress.factionId)?.name}` : '尚未选择势力'} · 银两 ${campaign.load().silver} · 材料 ${campaign.load().material}</p></div><button class="outline-button" data-action="reset-progress">重置存档</button></div></section>
+    <section class="settings-panel"><div class="setting-row"><div><h2>游戏音效</h2><p>交换、消除、技能和战斗提示音</p></div><button class="toggle ${progress.soundEnabled ? 'on' : ''}" data-action="toggle-sound" role="switch" aria-checked="${progress.soundEnabled}" aria-label="游戏音效"><span></span></button></div><div class="setting-row"><div><h2>背景音乐</h2><p>轻柔循环配乐，默认关闭</p></div><button class="toggle ${progress.musicEnabled ? 'on' : ''}" data-action="toggle-music" role="switch" aria-checked="${progress.musicEnabled}" aria-label="背景音乐"><span></span></button></div><div class="setting-row"><div><h2>新手教学</h2><p>重新查看三消与战斗操作说明</p></div><button class="outline-button" data-action="replay-tutorial" ${progress.factionId ? '' : 'disabled'}>重看教学</button></div><div class="setting-row"><div><h2>本地存档</h2><p>${progress.factionId ? `当前势力：${factionById(progress.factionId)?.name}` : '尚未选择势力'} · 银两 ${campaign.load().silver} · 材料 ${campaign.load().material}</p></div><button class="outline-button" data-action="reset-progress">重置存档</button></div></section>${saveRecoveryMarkup()}
     <p class="settings-note">存档仅保存在此设备的浏览器中。清除浏览器数据也会移除存档。</p>
   </main>`, 'settings');
 }
@@ -130,12 +133,14 @@ function renderTeam(): string {
 }
 
 function render(): void {
+  cleanupRecovery();
   document.documentElement.dataset.view = view;
   document.documentElement.dataset.faction = store.load().factionId ?? 'neutral';
   document.documentElement.style.setProperty('--scene-image', `url("${backgroundFor(view)}")`);
   screen.innerHTML = ({home: renderHome, factions: renderFactions, heroes: renderHeroes, achievements: renderAchievements, settings: renderSettings, journey: renderJourney, battle: renderBattle, team: renderTeam})[view]();
   if (view === 'battle') mountBattle(screen);
   if (view === 'team') mountTeam(screen, () => { view = 'battle'; render(); });
+  cleanupRecovery = view === 'settings' ? mountSaveRecovery(screen) : () => {};
   window.scrollTo(0, 0);
 }
 
@@ -177,7 +182,7 @@ screen.addEventListener('click', (event) => {
   }
   if (button.dataset.action === 'replay-tutorial') { store.replayTutorial(); view = 'battle'; render(); }
   if (button.dataset.action === 'reset-progress' && window.confirm('确定重置本机所有关卡、武将养成、资源、成就与设置吗？') && window.confirm('二次确认：此操作无法撤销。确定永久清除本机存档吗？')) {
-    try { stopMusic(); store.reset(); campaign.reset(); resetBattle(); selectedId = factionsData[0].id; view = 'settings'; render(); }
+    try { stopMusic(); store.reset(); campaign.reset(); resetBattle(); localStorage.removeItem(BACKUP_KEY); selectedId = factionsData[0].id; view = 'settings'; render(); }
     catch (error) { window.alert(`存档重置失败：${error instanceof Error ? error.message : '未知错误'}`); }
   }
 });

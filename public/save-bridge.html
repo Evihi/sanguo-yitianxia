@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8">
+<title>三国·弈天下存档迁移</title>
+<body>
+<p>正在读取此旧网址的本地游戏存档。</p>
+<script>
+(() => {
+  const parentOrigin = 'http://127.0.0.1:5173';
+  if (window.parent === window) return;
+  try {
+    if (new URL(document.referrer).origin !== parentOrigin) return;
+    const keys = ['sanguo-yitianxia-save-v1', 'sanguo-yitianxia-battle-v1', 'sanguo-yitianxia-campaign-v1'];
+    const saves = Object.fromEntries(keys.map((key) => [key, localStorage.getItem(key)]));
+    window.parent.postMessage({ kind: 'sanguo-save-bridge-v1', saves }, parentOrigin);
+  } catch (error) { console.error('读取旧存档失败', error); }
+})();
+</script>
+</body>
+</html>

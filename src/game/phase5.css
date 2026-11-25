@@ -38,3 +38,8 @@ button{transition:filter .17s,transform .17s,box-shadow .17s}button:not(:disable
 .team-cultivation-intro{padding:15px 20px;margin:7px 0 16px}.team-cultivation-intro h2{font:700 25px 'Noto Serif SC',serif;margin:0 0 4px}.team-cultivation-intro p{font-size:12px;line-height:1.6;margin:0}
 .team-card[data-hero-card]{scroll-margin-top:15px}.team-upgrade-note{font-size:11px;line-height:1.5;margin-top:7px;color:#70463a}.team-upgrades button:disabled{opacity:.72}
 @media(max-width:600px){.hero-training-entry{padding:13px}.hero-training-entry button{width:100%}.team-cultivation-intro{padding:13px}.team-upgrade-note{font-size:10px}}
+.save-recovery-panel{margin-top:18px;padding:20px;border:2px solid #a17f51;background:linear-gradient(145deg,#f2e6cc,#d4bf98);color:#28312f;box-shadow:inset 0 0 0 4px #3b30221c,0 14px 25px #09141177}
+.save-recovery-panel h2{font:700 23px 'Noto Serif SC',serif;margin:0 0 8px}.save-recovery-panel p{font-size:13px;line-height:1.7;margin:0 0 14px}
+.save-recovery-actions,.save-recovery-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.save-recovery-actions button,.save-recovery-row button{border:1px solid #9b6a44;background:#954436;color:#fff0d4;padding:10px 14px}.save-recovery-actions button:disabled{opacity:.5}
+.save-recovery-results{margin-top:15px;font-size:13px;line-height:1.6}.save-recovery-row{padding:11px 0;border-top:1px solid #81694b80}
+@media(max-width:600px){.save-recovery-panel{padding:15px}.save-recovery-actions button{flex:1}.save-recovery-row button{width:100%}}
