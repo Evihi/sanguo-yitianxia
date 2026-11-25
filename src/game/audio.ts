@@ -1,0 +1,37 @@
+import audio from '../data/audio.json' with { type: 'json' };
+import { createProgressStore } from '../state/progress';
+
+const settings = createProgressStore(localStorage);
+export type EffectName = keyof typeof audio.effects;
+let music: HTMLAudioElement | null = null;
+let musicRequested = false;
+
+export function playSfx(name: EffectName): void {
+  if (!settings.load().soundEnabled) return;
+  const source = audio.effects[name];
+  if (!source) return;
+  const clip = new Audio(source);
+  clip.volume = name === 'battle' ? .13 : .17;
+  void clip.play().catch((error: unknown) => {
+    if (error instanceof DOMException && error.name === 'NotAllowedError') return;
+    console.warn('音效播放失败', error);
+  });
+}
+
+export function startMusic(): void {
+  if (!settings.load().musicEnabled || document.hidden) return;
+  musicRequested = true;
+  music ??= new Audio(audio.music);
+  music.loop = true;
+  music.volume = .085;
+  if (music.paused) void music.play().catch((error: unknown) => {
+    if (error instanceof DOMException && error.name === 'NotAllowedError') return;
+    console.warn('背景音乐播放失败', error);
+  });
+}
+
+export function stopMusic(): void { music?.pause(); musicRequested = false; }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) music?.pause();
+  else if (musicRequested) startMusic();
+});

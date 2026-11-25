@@ -7,6 +7,8 @@ export interface Progress {
   factionId: string | null;
   achievements: string[];
   soundEnabled: boolean;
+  musicEnabled: boolean;
+  tutorialSeen: boolean;
 }
 
 export interface StoragePort {
@@ -18,7 +20,9 @@ export interface StoragePort {
 const initialProgress = (): Progress => ({
   factionId: null,
   achievements: [],
-  soundEnabled: true
+  soundEnabled: true,
+  musicEnabled: false,
+  tutorialSeen: false
 });
 
 export function createProgressStore(storage: StoragePort) {
@@ -32,7 +36,9 @@ export function createProgressStore(storage: StoragePort) {
       return {
         factionId: typeof saved.factionId === 'string' && factionIds.has(saved.factionId) ? saved.factionId : null,
         achievements: Array.isArray(saved.achievements) ? saved.achievements.filter((id): id is string => id === 'first-allegiance') : [],
-        soundEnabled: typeof saved.soundEnabled === 'boolean' ? saved.soundEnabled : true
+        soundEnabled: typeof saved.soundEnabled === 'boolean' ? saved.soundEnabled : true,
+        musicEnabled: typeof saved.musicEnabled === 'boolean' ? saved.musicEnabled : false,
+        tutorialSeen: typeof saved.tutorialSeen === 'boolean' ? saved.tutorialSeen : false
       };
     } catch {
       return initialProgress();
@@ -58,6 +64,21 @@ export function createProgressStore(storage: StoragePort) {
     },
     setSoundEnabled(enabled: boolean): Progress {
       const next = { ...load(), soundEnabled: enabled };
+      save(next);
+      return next;
+    },
+    setMusicEnabled(enabled: boolean): Progress {
+      const next = { ...load(), musicEnabled: enabled };
+      save(next);
+      return next;
+    },
+    completeTutorial(): Progress {
+      const next = { ...load(), tutorialSeen: true };
+      save(next);
+      return next;
+    },
+    replayTutorial(): Progress {
+      const next = { ...load(), tutorialSeen: false };
       save(next);
       return next;
     },

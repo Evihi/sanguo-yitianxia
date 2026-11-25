@@ -1,0 +1,4 @@
+{
+  "music":"/audio/music.wav",
+  "effects":{"tap":"/audio/swap.wav","swap":"/audio/swap.wav","clear":"/audio/clear.wav","skill":"/audio/skill.wav","battle":"/audio/battle.wav","victory":"/audio/victory.wav","defeat":"/audio/defeat.wav"}
+}

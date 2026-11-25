@@ -1,0 +1,10 @@
+{
+  "backgrounds": {"home":"/landscape.svg","journey":"/art/backgrounds/river.jpg","battle":"/art/backgrounds/battlefield.jpg"},
+  "enemies": {"normal":"/art/enemies/normal.jpg","elite":"/art/enemies/elite.jpg","boss":"/art/enemies/boss.jpg"},
+  "portraits": {
+    "liu-bei":"/art/portraits/liu-bei.jpg","guan-yu":"/art/portraits/guan-yu.jpg","zhang-fei":"/art/portraits/zhang-fei.jpg","zhao-yun":"/art/portraits/zhao-yun.jpg",
+    "cao-cao":"/art/portraits/cao-cao.jpg","xiahou-dun":"/art/portraits/xiahou-dun.jpg","zhang-liao":"/art/portraits/zhang-liao.jpg",
+    "sun-quan":"/art/portraits/sun-quan.jpg","zhou-yu":"/art/portraits/zhou-yu.jpg","sun-shangxiang":"/art/portraits/sun-shangxiang.jpg",
+    "lv-bu":"/art/portraits/lv-bu.jpg","dong-zhuo":"/art/portraits/dong-zhuo.jpg"
+  }
+}

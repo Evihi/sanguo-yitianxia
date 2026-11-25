@@ -4,6 +4,8 @@ import { castSkill, createCombat, getEnemy, resolveTurn, upgradeHero, applyEarne
 import { createBoard, resolveSwap, type Board, type Cell, type Step, type Tile } from './match3';
 import { createProgressStore } from '../state/progress';
 import { createCampaignStore, firstLevel, isUnlocked, levelById, type Level } from '../state/campaign';
+import { enemyPortraitMarkup, portraitMarkup } from './art';
+import { playSfx, startMusic, stopMusic } from './audio';
 import './battle.css';
 import './combat-ui.css';
 import './skill-effects.css';
@@ -71,14 +73,14 @@ export function trainHero(id: string, type: 'level' | 'stars'): boolean {
 }
 const label = (tile: Tile) => units.find((unit) => unit.id === tile.kind)!;
 const coord = ([r, c]: Cell) => `${r}-${c}`;
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
 
 export function battleMarkup(factionName: string): string {
   const level = currentLevel();
   const combat = state.combat, enemy = getEnemy(combat);
   const main = heroes.find((entry) => entry.id === combat.team[0])!;
-  return `<main class="battle-page"><div class="battle-heading"><div><span class="battle-kicker">${level.chapter} · 公元 ${level.year} 年 · ${factionName}</span><h1>${level.name}</h1><p>${level.background}</p><p class="battle-perspective">${level.perspective}</p></div><button class="battle-exit" data-view="journey">返回关卡</button></div>
-    <div class="battle-layout"><section class="battle-panel"><div class="combat-hud"><div class="combat-enemy"><span class="combat-portrait enemy-portrait">${enemy.name[0]}</span><div><small id="enemy-rank">${enemy.type === 'boss' ? '章节 Boss' : enemy.type === 'elite' ? '精英敌将' : '普通敌兵'}</small><strong id="enemy-name">${enemy.name}</strong><div class="combat-health"><i id="enemy-health-fill" style="width:${Math.round(combat.enemyHp / enemy.hp * 100)}%"></i></div><small id="enemy-health">${combat.enemyHp} / ${enemy.hp}</small></div></div><div class="combat-player"><div><small>我方队伍</small><strong id="team-names">${combat.team.map((id) => heroes.find((entry) => entry.id === id)?.name).join(' · ')}</strong><div class="combat-health player-health"><i id="player-health-fill" style="width:${Math.round(combat.hp / combat.maxHp * 100)}%"></i></div><small id="player-health">${combat.hp} / ${combat.maxHp} · 护盾 ${combat.shield}</small></div><span class="combat-portrait player-portrait">${main.name[0]}</span></div></div><div class="battle-stats"><div><small>剩余步数</small><strong id="battle-moves">${state.moves}</strong></div><div><small>当前战功</small><strong id="battle-score">${state.score}</strong></div><div><small>连击数</small><strong id="battle-chain">0</strong></div></div><div id="combo-banner" class="combo-banner" aria-live="polite"></div><div id="battle-board" class="battle-board" role="grid" aria-label="七乘七三消棋盘"></div><div class="skill-bar"><div><strong>${main.name} · ${main.active.name}</strong><small id="skill-energy">能量 ${combat.energy} / ${main.active.cost}</small></div><button id="cast-skill" type="button" ${combat.energy < main.active.cost || combat.outcome !== 'ongoing' ? 'disabled' : ''}>释放主将技能</button></div><div id="battle-message" class="battle-message" aria-live="polite">消除兵种攻击敌人，完成连锁后敌人反击。</div></section>
+  return `<main class="battle-page"><div class="battle-heading"><div><span class="battle-kicker">${level.chapter} · 公元 ${level.year} 年 · ${factionName}</span><h1>${level.name}</h1><p>${level.background}</p><p class="battle-perspective">${level.perspective}</p></div><div class="battle-heading-actions"><button id="battle-pause" class="battle-pause" type="button">暂停</button><button class="battle-exit" data-view="journey">返回关卡</button></div></div>
+    <div class="battle-layout"><section class="battle-panel"><div class="combat-hud"><div class="combat-enemy">${enemyPortraitMarkup(enemy.id, enemy.name, enemy.type)}<div><small id="enemy-rank">${enemy.type === 'boss' ? '章节 Boss' : enemy.type === 'elite' ? '精英敌将' : '普通敌兵'}</small><strong id="enemy-name">${enemy.name}</strong><div class="combat-health"><i id="enemy-health-fill" style="width:${Math.round(combat.enemyHp / enemy.hp * 100)}%"></i></div><small id="enemy-health">${combat.enemyHp} / ${enemy.hp}</small></div></div><div class="combat-player"><div><small>我方队伍</small><strong id="team-names">${combat.team.map((id) => heroes.find((entry) => entry.id === id)?.name).join(' · ')}</strong><div class="combat-health player-health"><i id="player-health-fill" style="width:${Math.round(combat.hp / combat.maxHp * 100)}%"></i></div><small id="player-health">${combat.hp} / ${combat.maxHp} · 护盾 ${combat.shield}</small></div>${portraitMarkup(combat.team[0], main.name, "combat-portrait player-portrait")}</div></div><div class="battle-stats"><div><small>剩余步数</small><strong id="battle-moves">${state.moves}</strong></div><div><small>当前战功</small><strong id="battle-score">${state.score}</strong></div><div><small>连击数</small><strong id="battle-chain">0</strong></div></div><div id="combo-banner" class="combo-banner" aria-live="polite"></div><div id="battle-impact" class="battle-impact" aria-hidden="true"></div><div id="battle-board" class="battle-board" role="grid" aria-label="七乘七三消棋盘"></div><div class="skill-bar"><div><strong>${main.name} · ${main.active.name}</strong><small id="skill-energy">能量 ${combat.energy} / ${main.active.cost}</small></div><button id="cast-skill" type="button" ${combat.energy < main.active.cost || combat.outcome !== 'ongoing' ? 'disabled' : ''}>释放主将技能</button></div><div id="battle-message" class="battle-message" aria-live="polite">消除兵种攻击敌人，完成连锁后敌人反击。</div><div id="battle-modal" class="battle-modal" hidden></div></section>
     <aside class="battle-sidebar"><div class="battle-side-title">本关目标 <span>${level.objective.text}</span></div><div class="battle-side-rule"><b>胜利条件</b><p>${level.objective.text}${level.objective.type === 'protect' ? ` · 已坚持 <span id="protect-turns">${combat.turns ?? 0}</span> / ${combat.objective?.turns ?? 5} 次行动` : ''}</p><b>首次通关奖励</b><p>银两 ${level.firstRewards.silver} · 培养材料 ${level.firstRewards.material} · ${Object.entries(level.firstRewards.shards).map(([id, count]) => `${heroes.find((entry) => entry.id === id)?.name}碎片 ${count}`).join('')}</p><b>三星条件</b><p>胜利时剩余 ${level.stars.threeMoves} 步且战功达到 ${level.stars.threeScore}</p></div><div class="battle-side-title">兵种图谱 <span>五军列阵</span></div><div class="unit-legend">${units.map((unit) => `<div><span style="--unit-color:${unit.color}">${unit.icon}</span>${unit.name}</div>`).join('')}</div><div class="battle-side-rule"><b>战场军令</b><p>四连得强化，五连得军令，L / T 组合得范围爆发。连续消除只消耗一次行动。</p></div><button id="battle-restart" class="battle-restart" type="button">重新开局</button></aside></div></main>`;
 }
 
@@ -86,17 +88,65 @@ export function mountBattle(root: HTMLElement): void {
   const board = root.querySelector<HTMLElement>('#battle-board')!;
   const message = root.querySelector<HTMLElement>('#battle-message')!;
   const banner = root.querySelector<HTMLElement>('#combo-banner')!;
+  const modal = root.querySelector<HTMLElement>('#battle-modal')!;
+  const impact = root.querySelector<HTMLElement>('#battle-impact')!;
   let chosen: Cell | null = null;
   let pointerStart: Cell | null = null;
   let busy = false;
-  const gameOver = () => state.ended || state.moves <= 0 || state.combat.outcome !== 'ongoing';
+  let paused = false;
+  let tutorialStep: number | null = progress.load().tutorialSeen ? null : 0;
+  const tutorial = ['点击两枚相邻棋子，或在手机上拖动棋子；形成三连才消耗一步。', '四连、五连和 L / T 形会产生特殊棋子。消除越多，主将技能能量越高。', '完整连锁结束后敌人才会反击；盾兵可生成护盾。能量足够时点击主将技能。'];
+  const showModal = () => {
+    if (tutorialStep !== null) {
+      modal.innerHTML = `<div class="battle-modal-panel"><h2>新手教学 · ${tutorialStep + 1} / ${tutorial.length}</h2><p>${tutorial[tutorialStep]}</p><button data-tutorial-next>${tutorialStep === tutorial.length - 1 ? '开始战斗' : '下一步'}</button><button data-tutorial-skip>跳过教学</button></div>`;
+      modal.hidden = false;
+    } else if (paused) {
+      modal.innerHTML = '<div class="battle-modal-panel"><h2>战斗已暂停</h2><p>棋盘与技能暂时无法操作，步数和战局保持不变。</p><button data-resume>继续战斗</button></div>';
+      modal.hidden = false;
+    } else { modal.hidden = true; modal.innerHTML = ''; }
+  };
+  modal.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (!button) return;
+    if (button.hasAttribute('data-tutorial-next')) tutorialStep = tutorialStep !== null && tutorialStep < tutorial.length - 1 ? tutorialStep + 1 : null;
+    if (button.hasAttribute('data-tutorial-skip')) tutorialStep = null;
+    if (tutorialStep === null) progress.completeTutorial();
+    if (button.hasAttribute('data-resume')) { paused = false; startMusic(); }
+    showModal();
+    updateStats();
+  });
+  root.querySelector('#battle-pause')!.addEventListener('click', () => {
+    if (busy || tutorialStep !== null || state.ended) return;
+    paused = true; stopMusic(); showModal();
+    updateStats();
+  });
+  const gameOver = () => paused || tutorialStep !== null || state.ended || state.moves <= 0 || state.combat.outcome !== 'ongoing';
   const settle = () => {
     state.ended = state.combat.outcome !== 'ongoing';
     if (state.combat.outcome === 'victory' && !state.rewarded) {
       const result = campaign.completeLevel(state.levelId, state.score, state.moves);
       state.rewarded = true;
       message.textContent = `胜利！${result.stars} 星通关。${result.first ? '首次' : '重复'}奖励：银两 ${result.reward.silver}、培养材料 ${result.reward.material}、武将碎片。`;
-    } else if (state.combat.outcome === 'defeat') message.textContent = '战斗失败，可重新开局挑战。';
+      playSfx('victory');
+    } else if (state.combat.outcome === 'defeat') { message.textContent = '战斗失败，可重新开局挑战。'; playSfx('defeat'); }
+    if (state.ended && board.isConnected) {
+      const result = document.createElement('div');
+      result.className = 'battle-result';
+      result.innerHTML = `<strong>${state.combat.outcome === 'victory' ? '凯旋' : '败阵'}</strong><small>${state.combat.outcome === 'victory' ? '胜负已定，奖励已入囊中' : '整军再战'}</small>`;
+      root.querySelector('.battle-panel')!.append(result);
+      setTimeout(() => result.remove(), 1350);
+    }
+  };
+  const animateUnit = async (clears: ClearBatch[]) => {
+    const order: ClearBatch['kind'][] = ['cavalry', 'archer', 'spear', 'infantry', 'shield'];
+    const kinds = order.filter((entry) => clears.some((clear) => clear.kind === entry));
+    if (!kinds.length || !board.isConnected) return;
+    const names = { cavalry: '骑兵冲锋', archer: '弓箭齐射', spear: '枪阵突击', infantry: '步兵进击', shield: '盾阵掩护' };
+    impact.className = 'battle-impact show';
+    impact.innerHTML = kinds.map((kind) => `<span class="attack-${kind}">${names[kind]}</span>`).join('');
+    playSfx('battle');
+    await sleep(330);
+    impact.className = 'battle-impact';
   };
   const paint = (tiles: (Tile | null)[][]) => {
     board.innerHTML = tiles.map((row, r) => row.map((tile, c) => {
@@ -113,7 +163,8 @@ export function mountBattle(root: HTMLElement): void {
     root.querySelector('#battle-chain')!.textContent = root.querySelector('#battle-chain')!.textContent ?? '0';
     root.querySelector('#enemy-rank')!.textContent = enemy.type === 'boss' ? '章节 Boss' : enemy.type === 'elite' ? '精英敌将' : '普通敌兵';
     root.querySelector('#enemy-name')!.textContent = enemy.name;
-    root.querySelector('.enemy-portrait')!.textContent = enemy.name[0];
+    const enemyPortrait = root.querySelector<HTMLElement>('.enemy-portrait')!;
+    if (enemyPortrait.dataset.enemy !== enemy.id) enemyPortrait.outerHTML = enemyPortraitMarkup(enemy.id, enemy.name, enemy.type);
     root.querySelector('#enemy-health')!.textContent = `${Math.max(0, combat.enemyHp)} / ${enemy.hp}`;
     (root.querySelector<HTMLElement>('#enemy-health-fill')!).style.width = `${Math.max(0, Math.round(combat.enemyHp / enemy.hp * 100))}%`;
     root.querySelector('#player-health')!.textContent = `${combat.hp} / ${combat.maxHp} · 护盾 ${combat.shield}`;
@@ -138,12 +189,15 @@ export function mountBattle(root: HTMLElement): void {
     if (!board.isConnected) return;
     const damages = events.filter((item) => item.type === 'damage');
     if (damages.length) {
+      const enemyCard = root.querySelector<HTMLElement>('.combat-enemy')!;
+      if (getEnemy(state.combat).type === 'boss' && damages.some((item) => item.text.startsWith(getEnemy(state.combat).name))) enemyCard.classList.add('boss-hit');
+      if (events.some((item) => item.type === 'critical')) enemyCard.classList.add('critical-hit');
       const portrait = root.querySelector<HTMLElement>('.enemy-portrait')!;
       portrait.classList.add('combat-hit');
-      banner.textContent = `-${damages.reduce((sum, item) => sum + item.amount, 0)}`;
+      banner.textContent = `${events.some((item) => item.type === 'critical') ? '暴击 ' : ''}-${damages.reduce((sum, item) => sum + item.amount, 0)}`;
       banner.classList.add('visible');
       await sleep(350);
-      portrait.classList.remove('combat-hit'); banner.classList.remove('visible');
+      portrait.classList.remove('combat-hit'); enemyCard.classList.remove('boss-hit', 'critical-hit'); banner.classList.remove('visible');
     }
     if (!board.isConnected) return;
     if (events.some((item) => item.type === 'counterattack')) {
@@ -170,6 +224,7 @@ export function mountBattle(root: HTMLElement): void {
   const showStep = async (step: Step) => {
     if (!board.isConnected) return;
     if (step.type === 'clear') {
+      playSfx('clear');
       if (step.chain > 1) { banner.textContent = `${step.chain} 连击！`; banner.classList.add('visible'); }
       splash(step.cells, step.special);
       await sleep(340);
@@ -192,6 +247,7 @@ export function mountBattle(root: HTMLElement): void {
     if (busy || gameOver()) return;
     busy = true; chosen = null;
     try {
+      playSfx('swap');
       const result = resolveSwap(state.board, a, b);
       const clears: ClearBatch[] = [];
       let previous: Board = state.board;
@@ -210,6 +266,7 @@ export function mountBattle(root: HTMLElement): void {
         state.combat = combatResult.state;
         campaign.recordTurn(clears.reduce((sum, clear) => sum + clear.count, 0), result.chainCount);
         root.querySelector('#battle-chain')!.textContent = String(result.chainCount);
+        await animateUnit(clears);
         await animateCombat(combatResult.events);
         settle();
         save();
@@ -232,9 +289,13 @@ export function mountBattle(root: HTMLElement): void {
   board.addEventListener('pointerdown', (event) => {
     if (busy || gameOver()) return;
     pointerStart = pickCell(event);
+    const tile = (event.target as HTMLElement).closest('.battle-tile');
+    tile?.classList.add('pressed');
+    if ('vibrate' in navigator) navigator.vibrate(8);
     board.setPointerCapture(event.pointerId);
   });
   board.addEventListener('pointerup', (event) => {
+    board.querySelectorAll('.battle-tile.pressed').forEach((tile) => tile.classList.remove('pressed'));
     if (busy || gameOver() || !pointerStart) return;
     const end = pickCell(event), start = pointerStart;
     pointerStart = null;
@@ -244,7 +305,7 @@ export function mountBattle(root: HTMLElement): void {
     chosen = end; paint(state.board);
   });
   root.querySelector('#battle-restart')!.addEventListener('click', () => {
-    if (busy || !window.confirm('确定重新开始本关吗？当前战功将清零。')) return;
+    if (busy || paused || tutorialStep !== null || !window.confirm('确定重新开始本关吗？当前战功将清零。')) return;
     state = newBattle(currentLevel(), state.combat.team, state.combat.upgrades, state.combat.renown);
     chosen = null; save(); paint(state.board); updateStats();
     message.textContent = '新战局已开始。';
@@ -255,6 +316,7 @@ export function mountBattle(root: HTMLElement): void {
     if (!result.used) return;
     busy = true;
     try {
+      playSfx('skill');
       state.combat = result.state;
       await animateCombat(result.events);
       settle();
@@ -262,5 +324,6 @@ export function mountBattle(root: HTMLElement): void {
     } finally { busy = false; }
   });
   paint(state.board);
-  if (gameOver()) message.textContent = state.combat.outcome === 'victory' ? '本关已获胜，可重新开局。' : '战斗已结束，可重新开局。';
+  showModal();
+  if (state.ended || state.moves <= 0 || state.combat.outcome !== 'ongoing') message.textContent = state.combat.outcome === 'victory' ? '本关已获胜，可重新开局。' : '战斗已结束，可重新开局。';
 }

@@ -3,6 +3,8 @@
   "energyPerTile": 8,
   "maxEnergy": 100,
   "chainBonusPerLevel": 0.15,
+  "criticalCount": 5,
+  "criticalMultiplier": 1.4,
   "skillLevelBonus": 0.15,
   "starPowerBonus": 0.08,
   "upgradeSkillCost": 100,

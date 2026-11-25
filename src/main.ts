@@ -7,7 +7,11 @@ import { battleMarkup, mountBattle, resetBattle, selectLevel, getBattleLevelId }
 import { teamMarkup, mountTeam } from './game/TeamView';
 import { createProgressStore } from './state/progress';
 import { achievementConfigs, createCampaignStore, firstLevel, isUnlocked, levelsFor } from './state/campaign';
+import { backgroundFor, mountArtFallback, portraitMarkup } from './game/art';
+import { playSfx, startMusic, stopMusic } from './game/audio';
 import './game/campaign-ui.css';
+import './game/art.css';
+import './game/phase5.css';
 
 type View = 'home' | 'factions' | 'heroes' | 'achievements' | 'settings' | 'journey' | 'battle' | 'team';
 type Faction = (typeof factionsData)[number];
@@ -20,32 +24,17 @@ let view: View = 'home';
 let selectedId = store.load().factionId ?? factionsData[0].id;
 let heroFilter = 'all';
 
-app.innerHTML = `<div class="landscape" aria-hidden="true"></div><div id="phaser-layer" aria-hidden="true"></div><div id="screen"></div>`;
+app.innerHTML = `<div class="landscape" aria-hidden="true"></div><div id="phaser-layer" aria-hidden="true"></div><div id="screen"></div><div id="loading-curtain" class="loading-curtain" aria-live="polite"><span>三国 · 弈天下</span><b>山河为局，正在启卷</b></div>`;
 const screen = document.querySelector<HTMLDivElement>('#screen')!;
+mountArtFallback(screen);
 
 function factionById(id: string | null): Faction | undefined {
   return factionsData.find((faction) => faction.id === id);
 }
 
 function playTap(): void {
-  if (!store.load().soundEnabled) return;
-  try {
-    const AudioContextClass = window.AudioContext;
-    const context = new AudioContextClass();
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    oscillator.type = 'sine';
-    oscillator.frequency.setValueAtTime(660, context.currentTime);
-    oscillator.frequency.exponentialRampToValueAtTime(440, context.currentTime + 0.12);
-    gain.gain.setValueAtTime(0.035, context.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.15);
-    oscillator.connect(gain).connect(context.destination);
-    oscillator.start();
-    oscillator.stop(context.currentTime + 0.16);
-    oscillator.onended = () => { void context.close(); };
-  } catch (error) {
-    console.error('音效播放失败', error);
-  }
+  playSfx('tap');
+  startMusic();
 }
 
 function shell(content: string, active: View = view): string {
@@ -61,7 +50,7 @@ function shell(content: string, active: View = view): string {
       <button data-view="achievements" class="${active === 'achievements' ? 'active' : ''}">成就</button>
       <button data-view="settings" class="${active === 'settings' ? 'active' : ''}">设置</button>
     </nav>
-  </header>${content}<footer class="footer"><span>三国 · 弈天下</span><span>四方历史路线 · 首批十二关</span><span>第四阶段 / 历史与养成</span></footer>`;
+  </header>${content}<footer class="footer"><span>三国 · 弈天下</span><span>四方历史路线 · 首批十二关</span><span>第五阶段 / 水墨新卷</span></footer>`;
 }
 
 function renderHome(): string {
@@ -97,7 +86,7 @@ function renderHeroes(): string {
   const profile = campaign.load();
   return shell(`<main class="page-content">${pageIntro('HEROES OF THE REALM · 群英列传', '武将图鉴', '十二名武将全部开局解锁。主将释放主动技，副将提供被动增益。')}
     <div class="filter-row" role="group" aria-label="按势力筛选"><button data-filter="all" class="${heroFilter === 'all' ? 'active' : ''}">全部</button>${factionsData.map((faction) => `<button data-filter="${faction.id}" class="${heroFilter === faction.id ? 'active' : ''}">${faction.name}</button>`).join('')}</div>
-    <div class="hero-grid">${filtered.map((hero) => { const faction = factionById(hero.faction)!; const lore = heroProfiles[hero.id as keyof typeof heroProfiles]; const upgrade = profile.upgrades[hero.id] ?? { level: hero.active.level, stars: hero.stars }; return `<article class="hero-card hero-detail-card" style="--faction-color:${faction.color};--portrait-accent:${lore.accent}"><div class="hero-card-head"><span class="hero-portrait" role="img" aria-label="${hero.name}水墨头像"><i></i><b>${lore.portrait}</b></span><span class="hero-faction">${faction.name} · ${lore.quality}</span></div><h2>${hero.name} <small>${'★'.repeat(upgrade.stars)}${'☆'.repeat(6 - upgrade.stars)}</small></h2><p class="hero-title">${hero.title} · ${hero.role}</p><div class="hero-card-line"></div><p><b>属性</b> 生命成长 +${(upgrade.stars - 1) * hero.growth.hpPerStar} · 技能强化 +${Math.round((upgrade.stars - 1) * hero.growth.powerPerStar * 100)}%</p><p><b>主动 Lv.${upgrade.level}</b> ${hero.active.name}：${hero.active.description}</p><p><b>副将被动</b> ${hero.passive.name}：${hero.passive.description}</p><small>${lore.bio}</small><small>专属碎片 ${profile.shards[hero.id] ?? 0} · ${hero.growth.focus}成长</small></article>`; }).join('')}</div>
+    <div class="hero-grid">${filtered.map((hero) => { const faction = factionById(hero.faction)!; const lore = heroProfiles[hero.id as keyof typeof heroProfiles]; const upgrade = profile.upgrades[hero.id] ?? { level: hero.active.level, stars: hero.stars }; return `<article class="hero-card hero-detail-card" style="--faction-color:${faction.color};--portrait-accent:${lore.accent}"><div class="hero-card-head">${portraitMarkup(hero.id, hero.name)}<span class="hero-faction">${faction.name} · ${lore.quality}</span></div><h2>${hero.name} <small>${'★'.repeat(upgrade.stars)}${'☆'.repeat(6 - upgrade.stars)}</small></h2><p class="hero-title">${hero.title} · ${hero.role}</p><div class="hero-card-line"></div><p><b>属性</b> 生命成长 +${(upgrade.stars - 1) * hero.growth.hpPerStar} · 技能强化 +${Math.round((upgrade.stars - 1) * hero.growth.powerPerStar * 100)}%</p><p><b>主动 Lv.${upgrade.level}</b> ${hero.active.name}：${hero.active.description}</p><p><b>副将被动</b> ${hero.passive.name}：${hero.passive.description}</p><small>${lore.bio}</small><small>专属碎片 ${profile.shards[hero.id] ?? 0} · ${hero.growth.focus}成长</small></article>`; }).join('')}</div>
   </main>`, 'heroes');
 }
 
@@ -115,7 +104,7 @@ function renderAchievements(): string {
 function renderSettings(): string {
   const progress = store.load();
   return shell(`<main class="page-content narrow-page">${pageIntro('SETTINGS · 调整行囊', '游戏设置', '你的偏好与旅程进度保存在当前浏览器。')}
-    <section class="settings-panel"><div class="setting-row"><div><h2>界面音效</h2><p>点击操作时播放轻柔提示音</p></div><button class="toggle ${progress.soundEnabled ? 'on' : ''}" data-action="toggle-sound" role="switch" aria-checked="${progress.soundEnabled}" aria-label="界面音效"><span></span></button></div><div class="setting-row"><div><h2>本地存档</h2><p>${progress.factionId ? `当前势力：${factionById(progress.factionId)?.name}` : '尚未选择势力'} · 银两 ${campaign.load().silver} · 材料 ${campaign.load().material}</p></div><button class="outline-button" data-action="reset-progress">重置存档</button></div></section>
+    <section class="settings-panel"><div class="setting-row"><div><h2>游戏音效</h2><p>交换、消除、技能和战斗提示音</p></div><button class="toggle ${progress.soundEnabled ? 'on' : ''}" data-action="toggle-sound" role="switch" aria-checked="${progress.soundEnabled}" aria-label="游戏音效"><span></span></button></div><div class="setting-row"><div><h2>背景音乐</h2><p>轻柔循环配乐，默认关闭</p></div><button class="toggle ${progress.musicEnabled ? 'on' : ''}" data-action="toggle-music" role="switch" aria-checked="${progress.musicEnabled}" aria-label="背景音乐"><span></span></button></div><div class="setting-row"><div><h2>新手教学</h2><p>重新查看三消与战斗操作说明</p></div><button class="outline-button" data-action="replay-tutorial" ${progress.factionId ? '' : 'disabled'}>重看教学</button></div><div class="setting-row"><div><h2>本地存档</h2><p>${progress.factionId ? `当前势力：${factionById(progress.factionId)?.name}` : '尚未选择势力'} · 银两 ${campaign.load().silver} · 材料 ${campaign.load().material}</p></div><button class="outline-button" data-action="reset-progress">重置存档</button></div></section>
     <p class="settings-note">存档仅保存在此设备的浏览器中。清除浏览器数据也会移除存档。</p>
   </main>`, 'settings');
 }
@@ -140,6 +129,9 @@ function renderTeam(): string {
 }
 
 function render(): void {
+  document.documentElement.dataset.view = view;
+  document.documentElement.dataset.faction = store.load().factionId ?? 'neutral';
+  document.documentElement.style.setProperty('--scene-image', `url("${backgroundFor(view)}")`);
   screen.innerHTML = ({home: renderHome, factions: renderFactions, heroes: renderHeroes, achievements: renderAchievements, settings: renderSettings, journey: renderJourney, battle: renderBattle, team: renderTeam})[view]();
   if (view === 'battle') mountBattle(screen);
   if (view === 'team') mountTeam(screen, () => { view = 'battle'; render(); });
@@ -172,11 +164,17 @@ screen.addEventListener('click', (event) => {
     try { store.setSoundEnabled(!store.load().soundEnabled); render(); }
     catch (error) { window.alert(`设置保存失败：${error instanceof Error ? error.message : '未知错误'}`); }
   }
+  if (button.dataset.action === 'toggle-music') {
+    try { const enabled = !store.load().musicEnabled; store.setMusicEnabled(enabled); if (enabled) startMusic(); else stopMusic(); render(); }
+    catch (error) { window.alert(`设置保存失败：${error instanceof Error ? error.message : '未知错误'}`); }
+  }
+  if (button.dataset.action === 'replay-tutorial') { store.replayTutorial(); view = 'battle'; render(); }
   if (button.dataset.action === 'reset-progress' && window.confirm('确定重置本机所有关卡、武将养成、资源、成就与设置吗？') && window.confirm('二次确认：此操作无法撤销。确定永久清除本机存档吗？')) {
-    try { store.reset(); campaign.reset(); resetBattle(); selectedId = factionsData[0].id; view = 'settings'; render(); }
+    try { stopMusic(); store.reset(); campaign.reset(); resetBattle(); selectedId = factionsData[0].id; view = 'settings'; render(); }
     catch (error) { window.alert(`存档重置失败：${error instanceof Error ? error.message : '未知错误'}`); }
   }
 });
 
 render();
 createGame(document.querySelector<HTMLElement>('#phaser-layer')!);
+window.setTimeout(() => document.querySelector('#loading-curtain')?.classList.add('done'), 450);

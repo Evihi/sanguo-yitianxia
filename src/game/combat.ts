@@ -6,7 +6,7 @@ import type { Kind } from './match3.ts';
 export type Outcome = 'ongoing' | 'victory' | 'defeat';
 export type Upgrade = { level: number; stars: number };
 export type BattleObjective = { type: 'defeatAll' | 'defeatBoss' | 'gate' | 'protect'; turns?: number; minHp?: number };
-export type CombatEvent = { type: 'damage' | 'shield' | 'heal' | 'counterattack' | 'skill' | 'enemyDefeated' | 'victory' | 'defeat' | 'status'; amount: number; text: string };
+export type CombatEvent = { type: 'damage' | 'critical' | 'shield' | 'heal' | 'counterattack' | 'skill' | 'enemyDefeated' | 'victory' | 'defeat' | 'status'; amount: number; text: string };
 export interface CombatState {
   team: [string, string, string]; hp: number; maxHp: number; shield: number; energy: number;
   enemyIndex: number; enemyHp: number; enemyAttackDown: number; enemyStun: number;
@@ -102,9 +102,11 @@ export function resolveTurn(input: CombatState, clears: ClearBatch[], remainingM
     const unit = config.units[clear.kind];
     const chain = 1 + Math.max(0, clear.chain - 1) * config.chainBonusPerLevel;
     const boost = 1 + sumPassive(state, 'allBoost') + sumPassive(state, 'unitBoost', clear.kind) + state.damageBuff;
+    const critical = clear.count >= config.criticalCount && unit.damage > 0;
+    if (critical) event(events, 'critical', config.criticalMultiplier, '五连暴击！');
     for (let i = 0; i < clear.count && state.outcome === 'ongoing'; i++) {
       if (unit.damage) {
-        let damage = unit.damage * chain * boost;
+        let damage = unit.damage * chain * boost * (critical ? config.criticalMultiplier : 1);
         if (clear.kind === 'spear') {
           const tags = getEnemy(state).tags;
           if (tags.includes('cavalry')) damage *= config.units.spear.versusCavalry;

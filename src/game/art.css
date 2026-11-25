@@ -1,0 +1,8 @@
+.art-portrait{position:relative;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 auto;background:linear-gradient(145deg,#cdbb98,#635f52);border:2px solid #d3b579;box-shadow:inset 0 0 0 3px #293c37,0 5px 18px #1118}
+.art-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 19%;display:block}
+.portrait-fallback{font:700 1.8em 'Noto Serif SC',serif;color:#432f27;text-shadow:0 1px #f4ddb1}
+.hero-detail-card .art-portrait{width:96px;height:120px;font-size:24px}
+.team-avatar.art-portrait{width:54px;height:65px;font-size:22px}
+.combat-portrait.art-portrait{width:66px;height:78px;font-size:19px;padding:0}
+.portrait-missing{background:linear-gradient(145deg,#dec7a1,#a98666)}
+@media(max-width:600px){.hero-detail-card .art-portrait{width:70px;height:92px}.team-avatar.art-portrait{width:40px;height:49px}.combat-portrait.art-portrait{width:46px;height:56px}}

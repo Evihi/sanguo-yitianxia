@@ -69,6 +69,16 @@ test('archer ranged attacks retain damage through part of enemy armor', () => {
   assert.equal(initial.enemyHp - result.state.enemyHp, 90);
 });
 
+test('clearing five of one attack unit triggers a real critical damage bonus', () => {
+  const initial = createCombat(team);
+  const four = resolveTurn(initial, [{ kind: 'infantry', count: 4, chain: 1 }], 19);
+  const five = resolveTurn(initial, [{ kind: 'infantry', count: 5, chain: 1 }], 19);
+  const fourDamage = four.events.filter((entry) => entry.type === 'damage').reduce((sum, entry) => sum + entry.amount, 0);
+  const fiveDamage = five.events.filter((entry) => entry.type === 'damage').reduce((sum, entry) => sum + entry.amount, 0);
+  assert.ok(fiveDamage / 5 > fourDamage / 4);
+  assert.ok(five.events.some((entry) => entry.type === 'critical'));
+});
+
 test('each of the twelve active skills has a real combat effect and consumes energy', () => {
   for (const hero of heroes) {
     const before = ready(hero.id);

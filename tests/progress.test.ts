@@ -30,8 +30,24 @@ test('corrupt saved data falls back to a fresh safe state', () => {
   const storage = memoryStorage();
   storage.setItem('sanguo-yitianxia-save-v1', '{bad json');
   assert.deepEqual(createProgressStore(storage).load(), {
-    factionId: null, achievements: [], soundEnabled: true
+    factionId: null, achievements: [], soundEnabled: true, musicEnabled: false, tutorialSeen: false
   });
+});
+
+test('music is off by default; audio and tutorial preferences survive reload and old saves', () => {
+  const storage = memoryStorage(), store = createProgressStore(storage);
+  assert.equal(store.load().musicEnabled, false);
+  store.setMusicEnabled(true);
+  store.completeTutorial();
+  assert.equal(createProgressStore(storage).load().musicEnabled, true);
+  assert.equal(createProgressStore(storage).load().tutorialSeen, true);
+  store.replayTutorial();
+  assert.equal(createProgressStore(storage).load().tutorialSeen, false);
+  storage.setItem('sanguo-yitianxia-save-v1', JSON.stringify({ factionId: 'shu', achievements: [], soundEnabled: false }));
+  const old = store.load();
+  assert.equal(old.soundEnabled, false);
+  assert.equal(old.musicEnabled, false);
+  assert.equal(old.tutorialSeen, false);
 });
 
 test('settings persist and reset clears all game progress', () => {
