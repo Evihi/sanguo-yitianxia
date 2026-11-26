@@ -13,9 +13,10 @@
     <div id="app">
       <main style="min-height:100vh;box-sizing:border-box;display:grid;place-content:center;padding:24px;background:#172223;color:#f4e7cf;text-align:center;font-family:serif">
         <h1 style="font-size:clamp(36px,7vw,70px);margin:0 0 20px">三国·弈天下</h1>
-        <p style="font-size:18px;line-height:1.8">正在载入游戏。若此提示一直显示，请运行项目根目录的「启动游戏.cmd」，<br>或在终端运行 <code>pnpm dev</code> 后打开 <code>http://127.0.0.1:5173/</code>。</p>
+        <p id="startup-help" style="font-size:18px;line-height:1.8">正在载入游戏。若页面长时间停留在这里，请检查网络并刷新页面。</p>
       </main>
     </div>
+    <script>if (location.protocol === 'file:') document.getElementById('startup-help').textContent = '请双击项目根目录的「启动游戏.cmd」，然后在浏览器中打开窗口显示的游戏网址。';</script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

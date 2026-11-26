@@ -1,10 +1,11 @@
 import factions from '../data/factions.json' with { type: 'json' };
-import { BACKUP_KEY, describeSnapshot, parseIncomingSnapshot, restoreBackup, restoreSnapshot, exportSaveFile, parseSaveFile, type SaveSnapshot } from '../state/saveTransfer';
+import { BACKUP_KEY, describeSnapshot, parseIncomingSnapshot, restoreBackup, restoreSnapshot, exportSaveFile, parseSaveFile, type SaveSnapshot } from '../state/saveTransfer.ts';
 
 const oldPorts = [5174, 5175, 5176] as const;
 
 export function saveRecoveryMarkup(): string {
-  return `<section id="save-recovery-panel" class="save-recovery-panel"><h2>存档备份与找回</h2><p>可下载 JSON 备份并在同一或另一浏览器导入。导入前会校验格式并备份当前进度；覆盖前须确认。</p><div class="save-recovery-actions"><button data-save-export type="button">导出存档 JSON</button><button data-save-import type="button">导入存档 JSON</button><input id="save-import-file" type="file" accept="application/json,.json" hidden></div><p>此前游戏曾使用 5174、5175、5176 端口；旧端口仍在线时，也可在同一浏览器中查找。</p><div class="save-recovery-actions"><button data-recovery-scan type="button">查找旧端口存档</button><button data-recovery-undo type="button" ${localStorage.getItem(BACKUP_KEY) ? '' : 'disabled'}>撤销上次恢复</button></div><div class="save-recovery-results" aria-live="polite">尚未查找。旧网址需仍可访问；没有找到时，旧存档不会被删除。</div></section>`;
+  const localMode = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+  return `<section id="save-recovery-panel" class="save-recovery-panel"><h2>存档备份与找回</h2><p>可下载 JSON 备份并在同一或另一浏览器导入。导入前会校验格式并备份当前进度；覆盖前须确认。</p><div class="save-recovery-actions"><button data-save-export type="button">导出存档 JSON</button><button data-save-import type="button">导入存档 JSON</button><input id="save-import-file" type="file" accept="application/json,.json" hidden></div>${localMode ? '<p>此前游戏曾使用 5174、5175、5176 端口；旧端口仍在线时，也可在同一浏览器中查找。</p>' : ''}<div class="save-recovery-actions">${localMode ? '<button data-recovery-scan type="button">查找旧端口存档</button>' : ''}<button data-recovery-undo type="button" ${localStorage.getItem(BACKUP_KEY) ? '' : 'disabled'}>撤销上次恢复</button></div><div class="save-recovery-results" aria-live="polite">${localMode ? '尚未查找。旧网址需仍可访问；没有找到时，旧存档不会被删除。' : '可导入先前下载的 JSON 存档。'}</div></section>`;
 }
 
 export function mountSaveRecovery(root: HTMLElement): () => void {

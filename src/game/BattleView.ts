@@ -300,7 +300,7 @@ export function mountBattle(root: HTMLElement): void {
     pointerStart = pickCell(event);
     const tile = (event.target as HTMLElement).closest('.battle-tile');
     tile?.classList.add('pressed');
-    if ('vibrate' in navigator) navigator.vibrate(8);
+    if ('vibrate' in navigator && navigator.userActivation?.isActive) navigator.vibrate(8);
     board.setPointerCapture(event.pointerId);
   });
   board.addEventListener('pointerup', (event) => {
@@ -315,6 +315,7 @@ export function mountBattle(root: HTMLElement): void {
   });
   root.querySelector('#battle-restart')!.addEventListener('click', () => {
     if (busy || paused || tutorialStep !== null || !window.confirm('确定重新开始本关吗？当前战功将清零。')) return;
+    root.querySelectorAll('.battle-result').forEach((result) => result.remove());
     state = newBattle(currentLevel(), state.combat.team, state.combat.upgrades, state.combat.renown);
     chosen = null; save(); paint(state.board); updateStats();
     message.textContent = '新战局已开始。';

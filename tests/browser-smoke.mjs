@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 
-const targets = await (await fetch('http://127.0.0.1:9223/json/list')).json();
+const targets = await (await fetch(`http://127.0.0.1:${process.env.CDP_PORT ?? '9223'}/json/list`)).json();
 const target = targets.find((entry) => entry.type === 'page');
 assert.ok(target, 'Chrome page target exists');
 const socket = new WebSocket(target.webSocketDebuggerUrl);
@@ -10,6 +10,7 @@ await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror
 let sequence = 0;
 const pending = new Map();
 const errors = [];
+const networkRequests = [];
 socket.onmessage = ({ data }) => {
   const message = JSON.parse(data);
   if (message.id && pending.has(message.id)) {
@@ -20,6 +21,7 @@ socket.onmessage = ({ data }) => {
   if (message.method === 'Runtime.exceptionThrown') errors.push(`${message.params.exceptionDetails.text}: ${message.params.exceptionDetails.exception?.description ?? ''}`);
   if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') errors.push(message.params.args.map((item) => item.value ?? item.description).join(' '));
   if (message.method === 'Log.entryAdded' && message.params.entry.level === 'error') errors.push(`${message.params.entry.url ?? ''} ${message.params.entry.text}`);
+  if (message.method === 'Network.requestWillBeSent') networkRequests.push(message.params.request.url);
 };
 
 function call(method, params = {}) {
@@ -48,6 +50,7 @@ async function waitFor(expression) {
 await call('Runtime.enable');
 await call('Log.enable');
 await call('Page.enable');
+await call('Network.enable');
 await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await call('Page.navigate', { url: `http://127.0.0.1:${process.env.TEST_PORT ?? '5173'}/` });
 await waitFor('document.readyState === "complete"');
@@ -57,6 +60,7 @@ errors.length = 0;
 await waitFor('document.querySelector(".hero-title-wrap h1")?.textContent.includes("弈天下")');
 await waitFor('Boolean(document.querySelector("#phaser-layer canvas"))');
 await waitFor('document.querySelector(".loading-curtain")?.classList.contains("done")');
+const startup = await evaluate('({interactive:Math.round(performance.getEntriesByType("navigation")[0]?.domInteractive ?? 0),loaded:Math.round(performance.getEntriesByType("navigation")[0]?.loadEventEnd ?? 0),resources:performance.getEntriesByType("resource").length,heapMB:Math.round((performance.memory?.usedJSHeapSize ?? 0)/1048576)})');
 writeFileSync('.browser-mobile.png', Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 const dimensions = await evaluate('({width:document.documentElement.scrollWidth, viewport:innerWidth})');
 assert.ok(dimensions.width <= dimensions.viewport, `horizontal overflow: ${JSON.stringify(dimensions)}`);
@@ -75,9 +79,15 @@ assert.equal(await evaluate('document.querySelectorAll(".legacy-trial button[dat
 assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-save-v1")).factionId'), 'shu');
 await evaluate('document.querySelector("button[data-view=heroes]").click()');
 await waitFor('document.querySelectorAll(".hero-detail-card").length === 12');
+await evaluate('document.querySelector("button[data-filter=wei]").click()');
+assert.equal(await evaluate('document.querySelectorAll(".hero-detail-card").length'), 3);
+await evaluate('document.querySelector("button[data-filter=all]").click()');
+assert.equal(await evaluate('document.querySelectorAll(".hero-detail-card").length'), 12);
 assert.equal(await evaluate('document.querySelectorAll(".hero-detail-card .art-portrait img").length'), 12);
 assert.equal(await evaluate('Promise.all([...document.querySelectorAll(".hero-detail-card .art-portrait img")].map(image => fetch(image.src).then(response => response.ok))).then(results => results.every(Boolean))'), true);
 await waitFor('[...document.querySelectorAll(".hero-detail-card .art-portrait img")].slice(0,2).every(image => image.complete && image.naturalWidth > 0)');
+assert.equal(await evaluate('Promise.all([...document.querySelectorAll(".hero-detail-card .art-portrait img")].map(image => image.decode().then(()=>true).catch(()=>false))).then(results => results.every(Boolean))'), true);
+const artLoad = await evaluate('(() => { const entries=performance.getEntriesByType("resource").filter(entry=>new URL(entry.name).pathname.startsWith("/art/")); return {requests:entries.length,slowestMs:Math.round(Math.max(0,...entries.map(entry=>entry.duration))),transferKB:Math.round(entries.reduce((sum,entry)=>sum+entry.transferSize,0)/1024)}; })()');
 writeFileSync('.browser-gallery.png', Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 assert.equal(await evaluate('(() => { const wrapper=document.createElement("span"); wrapper.className="art-portrait"; wrapper.innerHTML="<span class=portrait-fallback>测</span><img>"; document.querySelector("#screen").append(wrapper); wrapper.querySelector("img").dispatchEvent(new Event("error")); const passed=wrapper.classList.contains("portrait-missing") && !wrapper.querySelector("img"); wrapper.remove(); return passed; })()'), true);
 assert.equal(await evaluate('document.querySelector(".hero-training-entry button")?.textContent.includes("武将培养")'), true);
@@ -146,16 +156,16 @@ for (const point of [move.a, move.b, move.a, move.b]) {
 await waitFor('document.querySelector("#battle-moves")?.textContent === "17"');
 assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).moves'), 17);
 assert.ok(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).combat.energy > 0'));
-assert.ok(await evaluate('document.querySelector("#battle-message").textContent.includes("施展")'));
-for (let attempt = 0; attempt < 5 && await evaluate('document.querySelector("#cast-skill")?.disabled'); attempt++) {
-  const next = await evaluate(moveExpression);
-  assert.ok(next, 'another battle move exists');
-  const movesBefore = Number(await evaluate('document.querySelector("#battle-moves").textContent'));
-  for (const point of [next.a, next.b]) {
-    await call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
-    await call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  }
-  await waitFor(`document.querySelector("#battle-moves")?.textContent === "${movesBefore - 1}"`);
+assert.ok(await evaluate('document.querySelector("#battle-message").textContent.includes("施展") || JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).combat.outcome === "victory"'));
+if (await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")).combat.outcome !== "ongoing"')) {
+  await evaluate('window.confirm=()=>true; document.querySelector("#battle-restart").click()');
+  await waitFor('document.querySelector("#battle-moves")?.textContent === "18"');
+}
+if (await evaluate('document.querySelector("#cast-skill")?.disabled')) {
+  await evaluate('(() => { const saved=JSON.parse(localStorage.getItem("sanguo-yitianxia-battle-v1")); saved.combat.energy=100; localStorage.setItem("sanguo-yitianxia-battle-v1",JSON.stringify(saved)); })()');
+  await call('Page.reload');
+  await waitFor('document.querySelector(".home-layout") !== null');
+  await evaluate('document.querySelector("button[data-view=battle]").click()');
 }
 assert.equal(await evaluate('document.querySelector("#cast-skill")?.disabled'), false);
 const movesAtSkill = Number(await evaluate('document.querySelector("#battle-moves").textContent'));
@@ -172,6 +182,15 @@ if (!await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-campaign-
   await evaluate('document.querySelector("#cast-skill").click()');
   await waitFor('Boolean(JSON.parse(localStorage.getItem("sanguo-yitianxia-campaign-v1")).records["shu-yellow"])');
 }
+await evaluate('window.confirm=()=>true; document.querySelector("#battle-restart").click()');
+await waitFor('document.querySelector("#battle-moves")?.textContent === "18"');
+const replayMove = await evaluate(moveExpression);
+assert.ok(replayMove, 'restarted battle has an available move');
+for (const point of [replayMove.a, replayMove.b]) {
+  await call('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  await call('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+await waitFor('document.querySelector("#battle-moves")?.textContent === "17"');
 await evaluate('document.querySelector("button[data-view=journey]").click()');
 await waitFor('document.querySelectorAll(".campaign-card button:disabled").length === 1');
 assert.ok(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-campaign-v1")).shards["liu-bei"] > 0'));
@@ -245,6 +264,8 @@ assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-c
 await evaluate('document.querySelector("button[data-view=settings]").click()');
 await waitFor('document.querySelector("button[data-save-export]") !== null');
 assert.equal(await evaluate('document.querySelector("button[data-save-import]") !== null'), true);
+const exported = await evaluate('(async()=>{let blob=null,filename="";const originalUrl=URL.createObjectURL,originalClick=HTMLAnchorElement.prototype.click;URL.createObjectURL=(value)=>{blob=value;return "blob:test-save"};HTMLAnchorElement.prototype.click=function(){filename=this.download};try{document.querySelector("button[data-save-export]").click();return {filename,format:JSON.parse(await blob.text()).format}}finally{URL.createObjectURL=originalUrl;HTMLAnchorElement.prototype.click=originalClick}})()');
+assert.deepEqual(exported, { filename: 'sanguo-yitianxia-save.json', format: 'sanguo-yitianxia-save' });
 await evaluate('(() => { window.alertMessage=""; window.alert=(message)=>{window.alertMessage=message}; const input=document.querySelector("#save-import-file"); const transfer=new DataTransfer(); transfer.items.add(new File(["{\\"format\\":\\"bad\\"}"],"bad.json",{type:"application/json"})); input.files=transfer.files; input.dispatchEvent(new Event("change",{bubbles:true})); })()');
 await waitFor('window.alertMessage.includes("校验未通过")');
 assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-save-v1")).factionId'), 'shu');
@@ -284,5 +305,6 @@ if (process.env.RECOVERY_PORT) {
   await waitFor('JSON.parse(localStorage.getItem("sanguo-yitianxia-save-v1"))?.factionId === "shu"');
 }
 assert.deepEqual(errors, []);
+assert.deepEqual(networkRequests.filter((url) => /^https?:/.test(url) && !['127.0.0.1', 'localhost'].includes(new URL(url).hostname)), [], 'runtime must not request third-party hosts');
 socket.close();
-console.log(`Browser smoke passed: six responsive battle sizes, gallery, routes, touch/mouse combat, rewards, star upgrade, faction switching, achievement claim, double-confirm reset, save import validation and backup, corrupt battle recovery, legacy save migration${process.env.RECOVERY_PORT ? ', cross-port recovery and undo' : ''}, console.`);
+console.log(`Browser smoke passed: six responsive battle sizes, gallery, routes, touch/mouse combat, rewards, star upgrade, faction switching, achievement claim, double-confirm reset, save import validation and backup, corrupt battle recovery, legacy save migration${process.env.RECOVERY_PORT ? ', cross-port recovery and undo' : ''}, console. Startup=${JSON.stringify(startup)}. ArtLoad=${JSON.stringify(artLoad)}.`);

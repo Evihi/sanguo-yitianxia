@@ -29,7 +29,10 @@ pnpm dev
 pnpm test
 pnpm typecheck
 pnpm build
+pnpm preview
 ```
+
+生产预览地址为 `http://127.0.0.1:4173/`，需先完成构建。本机 Codex 运行环境没有全局 `npm` 命令，所以使用 `pnpm run build`、`pnpm run preview` 执行相同脚本；Vercel 发布配置的构建命令为 `npm run build`，输出目录为 `dist`。
 
 ## 项目结构
 
@@ -48,6 +51,7 @@ pnpm build
 - `src/style.css`、`public/landscape.svg`：响应式样式与水墨山河背景。
 - `tests/`：存档逻辑测试及本地 Chrome 浏览器冒烟测试。
 - `PROJECT_STATUS.md`：开发进度与下一阶段任务。
+- `vercel.json`：Vite 生产部署配置；`docs/phase6-test-report.md` 与 `docs/deployment-guide.md`：本机验收和账号注册、GitHub/Vercel 发布步骤。
 
 势力设置、当前战斗和长期养成分别使用三个 LocalStorage 存档键：`sanguo-yitianxia-save-v1`、`sanguo-yitianxia-battle-v1`、`sanguo-yitianxia-campaign-v1`。老战斗存档会以「虎牢关前」旧版试炼继续；已有编队和武将升级会迁移到长期存档。
 
@@ -74,3 +78,5 @@ pnpm build
 固定种子平衡模拟可运行 `node --experimental-strip-types scripts/balance-sim.mjs 8`。它用 4 种队伍遍历 12 关，每组 8 个固定随机种子，输出胜率、平均剩余步数和三星次数。结果只用于定位明显数值问题，不代表真实玩家胜率。
 
 第五阶段已加入 12 名武将的独立人物画、三类敌军画、两张战场背景、墨色战斗动画、轻量背景音乐和六类战斗音效。音乐默认关闭；音效及音乐可在设置页分别开关。首次进入战斗显示三步教学，战斗中可暂停，设置页可重看教学。图片加载失败时自动显示姓名首字，场景背景保留原有 SVG 作为回退。资源来源和生成提示词见 [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md)。
+
+第六阶段已在 Windows Chrome 和 Edge 的隔离资料中测试生产预览；Android、iPhone Safari 和公网地址仍待验证。公开版不会显示仅供本地旧端口找回使用的扫描按钮，存档 JSON 导入导出继续可用。本地与公开网址的存档互不自动同步，请先导出 JSON 再导入。当前尚未建立 GitHub/Vercel 账号与公开网址；步骤见 [部署指引](docs/deployment-guide.md)。
