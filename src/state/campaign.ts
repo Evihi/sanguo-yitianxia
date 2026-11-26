@@ -13,12 +13,13 @@ const factionIds = ['wei', 'shu', 'wu', 'qun'];
 export type Level = (typeof levels)[number] | typeof legacyLevel;
 export type RecordEntry = { stars: number; bestScore: number };
 export type CampaignProgress = {
+  version: number;
   unlockedFactions: string[]; records: Record<string, RecordEntry>; silver: number; material: number;
   shards: Record<string, number>; team: [string, string, string]; upgrades: Record<string, Upgrade>;
   counters: { battles: number; clears: number; chains: number; threeStars: number; heroes: number; starUps: number; chapters: number };
   achievements: string[]; claimed: string[];
 };
-const integer = (value: unknown, fallback = 0) => typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : fallback;
+const integer = (value: unknown, fallback = 0) => typeof value === 'number' && Number.isFinite(value) ? Math.min(1_000_000_000, Math.max(0, Math.floor(value))) : fallback;
 export const firstLevel = (faction: string) => levels.find((level) => level.faction === faction) ?? levels[0];
 export const levelById = (id: string): Level | undefined => id === legacyLevel.id ? legacyLevel : levels.find((level) => level.id === id);
 export const levelsFor = (faction: string) => levels.filter((level) => level.faction === faction);
@@ -32,6 +33,7 @@ export const isUnlocked = (progress: CampaignProgress, id: string) => {
 export const starCost = (stars: number) => config.starCosts.find((cost) => cost.to === stars + 1);
 export const achievementConfigs = config.achievements;
 const fresh = (): CampaignProgress => ({
+  version: 2,
   unlockedFactions: factionIds.slice(), records: {}, silver: 0, material: 0, shards: {},
   team: [...DEFAULT_TEAM], upgrades: {}, counters: { battles: 0, clears: 0, chains: 0, threeStars: 0, heroes: 12, starUps: 0, chapters: 0 },
   achievements: ['collect-12'], claimed: []

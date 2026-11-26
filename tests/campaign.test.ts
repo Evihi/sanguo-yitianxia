@@ -8,6 +8,15 @@ import { createCombat, castSkill, resolveTurn, type BattleObjective } from '../s
 
 const memory = () => { const data = new Map<string, string>(); return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); }, removeItem: (key: string) => { data.delete(key); } }; };
 
+test('partially damaged campaign save retains valid rewards when claimed list is missing', () => {
+  const storage = memory();
+  storage.setItem('sanguo-yitianxia-campaign-v1', JSON.stringify({ silver: 321, records: { 'wei-yellow': { stars: 2, bestScore: 500 } }, achievements: ['first-battle'] }));
+  const state = createCampaignStore(storage).load();
+  assert.equal(state.silver, 321);
+  assert.equal(state.records['wei-yellow'].stars, 2);
+  assert.deepEqual(state.claimed, []);
+});
+
 test('four chronological routes have three playable levels, valid enemies and rewards', () => {
   assert.equal(levels.length, 12);
   for (const faction of ['wei', 'shu', 'wu', 'qun']) {
@@ -20,6 +29,7 @@ test('four chronological routes have three playable levels, valid enemies and re
   for (const level of levels) {
     assert.ok(level.enemies.length > 0 && level.enemies.every((id) => enemyIds.has(id)));
     assert.ok(['defeatAll', 'defeatBoss', 'gate', 'protect'].includes(level.objective.type));
+    if (level.objective.type === 'protect') assert.ok(level.stars.threeMoves <= level.moves - level.objective.turns!, `${level.id} three-star move target must be reachable`);
     assert.ok(level.background && level.perspective && level.objective.text);
     assert.ok(Object.keys(level.firstRewards.shards).every((id) => heroIds.has(id)));
   }

@@ -6,37 +6,36 @@ import { createProgressStore } from '../state/progress';
 import { createCampaignStore, firstLevel, isUnlocked, levelById, type Level } from '../state/campaign';
 import { enemyPortraitMarkup, portraitMarkup } from './art';
 import { playSfx, startMusic, stopMusic } from './audio';
+import { BATTLE_SAVE_VERSION, normalizeBattleSave, type BattleSave } from '../state/battleSave';
 import './battle.css';
 import './combat-ui.css';
 import './skill-effects.css';
 
-type BattleState = { levelId: string; board: Board; moves: number; score: number; ended: boolean; rewarded: boolean; combat: CombatState };
+type BattleState = BattleSave;
 const SAVE_KEY = 'sanguo-yitianxia-battle-v1';
 const campaign = createCampaignStore(localStorage);
 const progress = createProgressStore(localStorage);
 const initialLevel = () => firstLevel(progress.load().factionId ?? 'wei');
-const scenarioOf = (level: Level) => ({ enemyIds: level.enemies, objective: level.objective as BattleObjective });
+const scenarioOf = (level: Level) => ({ enemyIds: level.enemies, objective: level.objective as BattleObjective, mechanic: 'mechanic' in level ? level.mechanic as { type: 'supply'; required: number; bonus: number } : undefined });
 const newBattle = (level: Level, team: [string, string, string], upgrades: CombatState['upgrades'], renown: number): BattleState => ({
-  levelId: level.id, board: createBoard(), moves: level.moves, score: 0, ended: false, rewarded: false,
+  version: BATTLE_SAVE_VERSION, levelId: level.id, board: createBoard(), moves: level.moves, score: 0, ended: false, rewarded: false,
   combat: createCombat(team, upgrades, renown, scenarioOf(level))
 });
-const kinds = new Set(units.map((unit) => unit.id));
-const validBoard = (value: unknown): value is Board => Array.isArray(value) && value.length === 7 && value.every((row) => Array.isArray(row) && row.length === 7 && row.every((tile) => tile && kinds.has(tile.kind)));
 function loadState(): BattleState {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
-      const saved: Partial<BattleState> = JSON.parse(raw);
-      const oldCombat = saved.combat && Array.isArray(saved.combat.team) && saved.combat.team.length === 3 && typeof saved.combat.hp === 'number' && typeof saved.combat.enemyHp === 'number' ? saved.combat : undefined;
-      if (oldCombat) campaign.migrateLegacy(oldCombat.team, oldCombat.upgrades ?? {});
-      if (!saved.levelId && oldCombat && validBoard(saved.board) && typeof saved.moves === 'number' && saved.moves >= 0 && saved.moves <= 20 && typeof saved.score === 'number' && saved.score >= 0) {
-        return { levelId: 'opening', board: saved.board, moves: saved.moves, score: saved.score, ended: Boolean(saved.ended), rewarded: false, combat: oldCombat };
+      const saved: unknown = JSON.parse(raw);
+      const record = saved && typeof saved === 'object' ? saved as Partial<BattleState> : {};
+      const level = typeof record.levelId === 'string' ? levelById(record.levelId) : levelById('opening');
+      const profile = campaign.load();
+      if (level) {
+        const restored = normalizeBattleSave(saved, level, profile.team, profile.upgrades, Boolean(profile.records[level.id]));
+        if (restored) {
+          if (!record.levelId) campaign.migrateLegacy(restored.combat.team, restored.combat.upgrades);
+          return restored;
+        }
       }
-      const level = saved.levelId ? levelById(saved.levelId) : undefined;
-      if (level && oldCombat && validBoard(saved.board) && typeof saved.moves === 'number' && saved.moves >= 0 && saved.moves <= level.moves && typeof saved.score === 'number' && saved.score >= 0 && oldCombat.enemyIds?.join() === level.enemies.join()) {
-        return { levelId: level.id, board: saved.board, moves: saved.moves, score: saved.score, ended: Boolean(saved.ended), rewarded: Boolean(saved.rewarded), combat: oldCombat };
-      }
-      if (oldCombat) return newBattle(initialLevel(), oldCombat.team, oldCombat.upgrades ?? {}, oldCombat.renown ?? 0);
     }
   } catch (error) { console.error('读取战斗存档失败', error); }
   const profile = campaign.load();
@@ -85,6 +84,14 @@ export function battleMarkup(factionName: string): string {
 }
 
 export function mountBattle(root: HTMLElement): void {
+  const activeLevel = currentLevel();
+  if ('mechanic' in activeLevel && activeLevel.mechanic) {
+    const notice = document.createElement('div');
+    notice.className = 'battle-mechanic';
+    notice.setAttribute('role', 'status');
+    notice.innerHTML = `<strong>官渡 · 乌巢粮道</strong><span>${activeLevel.mechanic.text}</span><b id="mechanic-progress"></b>`;
+    root.querySelector('.battle-layout')?.prepend(notice);
+  }
   const board = root.querySelector<HTMLElement>('#battle-board')!;
   const message = root.querySelector<HTMLElement>('#battle-message')!;
   const banner = root.querySelector<HTMLElement>('#combo-banner')!;
@@ -173,6 +180,8 @@ export function mountBattle(root: HTMLElement): void {
     root.querySelector('#skill-energy')!.textContent = `能量 ${combat.energy} / ${main.active.cost}`;
     const protect = root.querySelector('#protect-turns');
     if (protect) protect.textContent = String(combat.turns ?? 0);
+    const mechanicProgress = root.querySelector('#mechanic-progress');
+    if (mechanicProgress && combat.mechanic) mechanicProgress.textContent = `${combat.mechanicProgress ?? 0} / ${combat.mechanic.required}${(combat.mechanicProgress ?? 0) >= combat.mechanic.required ? ' · 伤害提升已生效' : ''}`;
     (root.querySelector<HTMLButtonElement>('#cast-skill')!).disabled = combat.energy < main.active.cost || gameOver();
   };
   const animateCombat = async (events: CombatEvent[]) => {
@@ -325,5 +334,6 @@ export function mountBattle(root: HTMLElement): void {
   });
   paint(state.board);
   showModal();
+  updateStats();
   if (state.ended || state.moves <= 0 || state.combat.outcome !== 'ongoing') message.textContent = state.combat.outcome === 'victory' ? '本关已获胜，可重新开局。' : '战斗已结束，可重新开局。';
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BACKUP_KEY, GAME_SAVE_KEYS, describeSnapshot, parseIncomingSnapshot, readSnapshot, restoreBackup, restoreSnapshot } from '../src/state/saveTransfer.ts';
+import { BACKUP_KEY, GAME_SAVE_KEYS, describeSnapshot, parseIncomingSnapshot, readSnapshot, restoreBackup, restoreSnapshot, exportSaveFile, parseSaveFile } from '../src/state/saveTransfer.ts';
 
 class MemoryStorage {
   private values = new Map<string, string>();
@@ -55,4 +55,28 @@ test('import into a fresh browser can be undone back to an empty save', () => {
   restoreSnapshot(storage, incoming);
   assert.equal(restoreBackup(storage), true);
   assert.equal(storage.getItem(GAME_SAVE_KEYS[0]), null);
+});
+
+test('versioned JSON backup round trips and rejects unknown versions or invalid identifiers', () => {
+  const storage = new MemoryStorage();
+  storage.setItem(GAME_SAVE_KEYS[0], JSON.stringify({ factionId: 'shu' }));
+  const file = exportSaveFile(storage);
+  assert.equal(parseSaveFile(file)?.[GAME_SAVE_KEYS[0]], storage.getItem(GAME_SAVE_KEYS[0]));
+  assert.equal(parseSaveFile(file.replace('"version": 2', '"version": 999')), null);
+  const tampered = JSON.parse(file);
+  tampered.saves[GAME_SAVE_KEYS[0]] = JSON.stringify({ factionId: 'invalid-faction' });
+  assert.equal(parseSaveFile(JSON.stringify(tampered)), null);
+  const future = JSON.parse(file);
+  future.saves[GAME_SAVE_KEYS[0]] = JSON.stringify({ version: 99, factionId: 'shu' });
+  assert.equal(parseSaveFile(JSON.stringify(future)), null);
+  const damaged = JSON.parse(file);
+  damaged.saves[GAME_SAVE_KEYS[2]] = JSON.stringify({ version: 2, counters: { battles: -1 } });
+  assert.equal(parseSaveFile(JSON.stringify(damaged)), null);
+});
+
+test('empty first-run backup is a valid importable snapshot', () => {
+  const empty = new MemoryStorage();
+  const snapshot = parseSaveFile(exportSaveFile(empty));
+  assert.ok(snapshot);
+  assert.deepEqual(snapshot, readSnapshot(empty));
 });

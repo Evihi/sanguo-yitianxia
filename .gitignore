@@ -5,6 +5,8 @@ node_modules/
 .browser-direct/
 .browser-*/
 .browser-*.png
+.browser-*
+release/
 dist/
 .vite/
 *.log

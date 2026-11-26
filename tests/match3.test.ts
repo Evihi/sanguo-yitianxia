@@ -109,3 +109,26 @@ test('board with no valid move is rearranged to a playable match-free board', ()
   assert.equal(findMatches(playable).length, 0);
   assert.equal(hasValidMove(playable), true);
 });
+
+test('out-of-range swaps leave board untouched and do not spend a move', () => {
+  const board = createBoard(cycleRandom());
+  for (const [a, b] of [[[-1, 0], [0, 0]], [[6, 6], [7, 6]], [[0, 0], [0, 2]]] as [[number, number], [number, number]][]) {
+    const result = resolveSwap(board, a, b, cycleRandom());
+    assert.equal(result.valid, false);
+    assert.equal(result.movesUsed, 0);
+    assert.deepEqual(result.board, board);
+  }
+});
+
+test('two command tiles resolve each board cell once and refill all 49 cells', () => {
+  const board = base();
+  board[0][0] = { kind: 'infantry', special: 'command' };
+  board[0][1] = { kind: 'cavalry', special: 'command' };
+  const result = resolveSwap(board, [0, 0], [0, 1], cycleRandom());
+  const firstClear = result.steps.find((step) => step.type === 'clear');
+  assert.equal(firstClear?.cells.length, 49);
+  assert.equal(new Set(firstClear.cells.map(([r, c]) => `${r}-${c}`)).size, 49);
+  assert.equal(result.board.flat().length, 49);
+  assert.ok(result.board.flat().every((tile) => kinds.includes(tile.kind)));
+  assert.equal(result.movesUsed, 1);
+});

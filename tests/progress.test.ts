@@ -30,6 +30,7 @@ test('corrupt saved data falls back to a fresh safe state', () => {
   const storage = memoryStorage();
   storage.setItem('sanguo-yitianxia-save-v1', '{bad json');
   assert.deepEqual(createProgressStore(storage).load(), {
+    version: 2,
     factionId: null, achievements: [], soundEnabled: true, musicEnabled: false, tutorialSeen: false
   });
 });

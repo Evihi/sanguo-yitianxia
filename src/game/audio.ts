@@ -5,9 +5,13 @@ const settings = createProgressStore(localStorage);
 export type EffectName = keyof typeof audio.effects;
 let music: HTMLAudioElement | null = null;
 let musicRequested = false;
+const lastEffect = new Map<EffectName, number>();
 
 export function playSfx(name: EffectName): void {
   if (!settings.load().soundEnabled) return;
+  const now = performance.now();
+  if (now - (lastEffect.get(name) ?? -Infinity) < 80) return;
+  lastEffect.set(name, now);
   const source = audio.effects[name];
   if (!source) return;
   const clip = new Audio(source);

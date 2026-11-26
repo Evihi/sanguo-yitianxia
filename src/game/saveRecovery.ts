@@ -1,16 +1,17 @@
 import factions from '../data/factions.json' with { type: 'json' };
-import { BACKUP_KEY, describeSnapshot, parseIncomingSnapshot, restoreBackup, restoreSnapshot, type SaveSnapshot } from '../state/saveTransfer';
+import { BACKUP_KEY, describeSnapshot, parseIncomingSnapshot, restoreBackup, restoreSnapshot, exportSaveFile, parseSaveFile, type SaveSnapshot } from '../state/saveTransfer';
 
 const oldPorts = [5174, 5175, 5176] as const;
 
 export function saveRecoveryMarkup(): string {
-  return `<section id="save-recovery-panel" class="save-recovery-panel"><h2>找回旧存档</h2><p>浏览器会按网址保存进度。此前游戏曾使用 5174、5175、5176 端口；点击查找可读取同一浏览器里的旧进度。恢复前会备份当前存档，可撤销一次。</p><div class="save-recovery-actions"><button data-recovery-scan type="button">查找旧端口存档</button><button data-recovery-undo type="button" ${localStorage.getItem(BACKUP_KEY) ? '' : 'disabled'}>撤销上次恢复</button></div><div class="save-recovery-results" aria-live="polite">尚未查找。旧网址需仍可访问；没有找到时，旧存档不会被删除。</div></section>`;
+  return `<section id="save-recovery-panel" class="save-recovery-panel"><h2>存档备份与找回</h2><p>可下载 JSON 备份并在同一或另一浏览器导入。导入前会校验格式并备份当前进度；覆盖前须确认。</p><div class="save-recovery-actions"><button data-save-export type="button">导出存档 JSON</button><button data-save-import type="button">导入存档 JSON</button><input id="save-import-file" type="file" accept="application/json,.json" hidden></div><p>此前游戏曾使用 5174、5175、5176 端口；旧端口仍在线时，也可在同一浏览器中查找。</p><div class="save-recovery-actions"><button data-recovery-scan type="button">查找旧端口存档</button><button data-recovery-undo type="button" ${localStorage.getItem(BACKUP_KEY) ? '' : 'disabled'}>撤销上次恢复</button></div><div class="save-recovery-results" aria-live="polite">尚未查找。旧网址需仍可访问；没有找到时，旧存档不会被删除。</div></section>`;
 }
 
 export function mountSaveRecovery(root: HTMLElement): () => void {
   const panel = root.querySelector<HTMLElement>('#save-recovery-panel');
   if (!panel) return () => {};
   const results = panel.querySelector<HTMLElement>('.save-recovery-results')!;
+  const fileInput = panel.querySelector<HTMLInputElement>('#save-import-file')!;
   const frames = new Map<number, HTMLIFrameElement>();
   const found = new Map<number, SaveSnapshot>();
   let scanTimer: number | undefined;
@@ -48,10 +49,27 @@ export function mountSaveRecovery(root: HTMLElement): () => void {
     if (snapshot) { found.set(port, snapshot); draw(); }
   };
   window.addEventListener('message', onMessage);
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0]; fileInput.value = '';
+    if (!file || file.size > 6_000_000) { if (file) window.alert('存档文件过大。'); return; }
+    const snapshot = parseSaveFile(await file.text());
+    if (!snapshot) { window.alert('存档格式、版本或数据校验未通过，未修改当前进度。'); return; }
+    if (!window.confirm('确定导入此存档并覆盖当前进度吗？当前进度会先备份，可撤销一次。')) return;
+    try { restoreSnapshot(localStorage, snapshot); location.reload(); }
+    catch (error) { window.alert(`导入失败：${error instanceof Error ? error.message : '未知错误'}`); }
+  });
 
   panel.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!button) return;
+    if (button.hasAttribute('data-save-export')) {
+      const blob = new Blob([exportSaveFile(localStorage)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a'); link.href = url; link.download = 'sanguo-yitianxia-save.json'; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return;
+    }
+    if (button.hasAttribute('data-save-import')) { fileInput.click(); return; }
     if (button.hasAttribute('data-recovery-scan')) {
       frames.forEach((frame) => frame.remove());
       frames.clear(); found.clear(); scanning = true; draw();

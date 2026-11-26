@@ -113,6 +113,13 @@ assert.equal(await evaluate('document.querySelector("#battle-modal").hidden'), t
 writeFileSync('.browser-battle.png', Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
 const battleWidth = await evaluate('({width:document.documentElement.scrollWidth, viewport:innerWidth})');
 assert.ok(battleWidth.width <= battleWidth.viewport, `battle overflow: ${JSON.stringify(battleWidth)}`);
+for (const [width, height] of [[360, 800], [390, 844], [430, 932], [768, 1024], [1366, 768], [1920, 1080]]) {
+  await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: width < 768 ? 2 : 1, mobile: width < 1024 });
+  const geometry = await evaluate('({documentWidth:document.documentElement.scrollWidth,viewport:innerWidth,board:document.querySelector("#battle-board").getBoundingClientRect().width,skill:document.querySelector("#cast-skill").getBoundingClientRect().width})');
+  assert.ok(geometry.documentWidth <= geometry.viewport && geometry.board >= 280 && geometry.skill >= 90, `battle layout ${width}x${height}: ${JSON.stringify(geometry)}`);
+  writeFileSync(`.browser-battle-${width}x${height}.png`, Buffer.from((await call('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+}
+await call('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 const moveExpression = `(() => {
   const tiles = [...document.querySelectorAll('#battle-board .battle-tile')];
   const board = Array.from({length:7},(_,r)=>Array.from({length:7},(_,c)=>tiles[r*7+c].getAttribute('aria-label')));
@@ -235,6 +242,20 @@ await evaluate('document.querySelector("button[data-view=battle]").click()');
 await waitFor('document.querySelector(".battle-heading h1")?.textContent === "虎牢关前"');
 assert.equal(await evaluate('document.querySelector("#battle-moves").textContent'), '20');
 assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-campaign-v1")).upgrades["liu-bei"].stars'), 2);
+await evaluate('document.querySelector("button[data-view=settings]").click()');
+await waitFor('document.querySelector("button[data-save-export]") !== null');
+assert.equal(await evaluate('document.querySelector("button[data-save-import]") !== null'), true);
+await evaluate('(() => { window.alertMessage=""; window.alert=(message)=>{window.alertMessage=message}; const input=document.querySelector("#save-import-file"); const transfer=new DataTransfer(); transfer.items.add(new File(["{\\"format\\":\\"bad\\"}"],"bad.json",{type:"application/json"})); input.files=transfer.files; input.dispatchEvent(new Event("change",{bubbles:true})); })()');
+await waitFor('window.alertMessage.includes("校验未通过")');
+assert.equal(await evaluate('JSON.parse(localStorage.getItem("sanguo-yitianxia-save-v1")).factionId'), 'shu');
+await evaluate('(() => { const keys=["sanguo-yitianxia-save-v1","sanguo-yitianxia-battle-v1","sanguo-yitianxia-campaign-v1"]; const saves=Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)])); const file=JSON.stringify({format:"sanguo-yitianxia-save",version:2,exportedAt:new Date().toISOString(),saves}); window.confirm=()=>true; const input=document.querySelector("#save-import-file"); const transfer=new DataTransfer(); transfer.items.add(new File([file],"valid.json",{type:"application/json"})); input.files=transfer.files; input.dispatchEvent(new Event("change",{bubbles:true})); })()');
+await waitFor('Boolean(localStorage.getItem("sanguo-yitianxia-import-backup-v1"))');
+await waitFor('document.querySelector(".home-layout") !== null');
+await evaluate('localStorage.setItem("sanguo-yitianxia-battle-v1", JSON.stringify({levelId:"shu-yellow",board:[[{kind:"invalid"}]],moves:Infinity}))');
+await call('Page.reload');
+await waitFor('document.querySelector(".home-layout") !== null');
+await evaluate('document.querySelector("button[data-view=battle]").click()');
+await waitFor('document.querySelectorAll("#battle-board .battle-tile").length === 49');
 if (process.env.RECOVERY_PORT) {
   const oldPort = Number(process.env.RECOVERY_PORT);
   await call('Page.navigate', { url: `http://127.0.0.1:${oldPort}/` });
@@ -264,4 +285,4 @@ if (process.env.RECOVERY_PORT) {
 }
 assert.deepEqual(errors, []);
 socket.close();
-console.log(`Browser smoke passed: responsive layout, gallery, routes, touch/mouse combat, rewards, star upgrade, faction switching, achievement claim, double-confirm reset, legacy save migration${process.env.RECOVERY_PORT ? ', cross-port recovery and undo' : ''}, console.`);
+console.log(`Browser smoke passed: six responsive battle sizes, gallery, routes, touch/mouse combat, rewards, star upgrade, faction switching, achievement claim, double-confirm reset, save import validation and backup, corrupt battle recovery, legacy save migration${process.env.RECOVERY_PORT ? ', cross-port recovery and undo' : ''}, console.`);

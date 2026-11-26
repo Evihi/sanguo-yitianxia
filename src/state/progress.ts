@@ -4,6 +4,7 @@ const SAVE_KEY = 'sanguo-yitianxia-save-v1';
 const factionIds = new Set(factions.map((faction) => faction.id));
 
 export interface Progress {
+  version: number;
   factionId: string | null;
   achievements: string[];
   soundEnabled: boolean;
@@ -18,6 +19,7 @@ export interface StoragePort {
 }
 
 const initialProgress = (): Progress => ({
+  version: 2,
   factionId: null,
   achievements: [],
   soundEnabled: true,
@@ -34,6 +36,7 @@ export function createProgressStore(storage: StoragePort) {
       if (!value || typeof value !== 'object') return initialProgress();
       const saved = value as Partial<Progress>;
       return {
+        version: 2,
         factionId: typeof saved.factionId === 'string' && factionIds.has(saved.factionId) ? saved.factionId : null,
         achievements: Array.isArray(saved.achievements) ? saved.achievements.filter((id): id is string => id === 'first-allegiance') : [],
         soundEnabled: typeof saved.soundEnabled === 'boolean' ? saved.soundEnabled : true,

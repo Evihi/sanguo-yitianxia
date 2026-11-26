@@ -8,6 +8,19 @@ import { createBoard } from '../src/game/match3.ts';
 const team = ['guan-yu', 'zhou-yu', 'lv-bu'] as [string, string, string];
 const ready = (id: string): CombatState => ({ ...createCombat([id, ...['cao-cao', 'sun-quan', 'liu-bei'].filter((candidate) => candidate !== id).slice(0, 2)] as [string, string, string]), energy: 100 });
 
+test('Guandu supply objective activates a persistent damage bonus after six infantry or archer clears', () => {
+  const scenario = { enemyIds: ['wuchao-gate'], objective: { type: 'gate' as const }, mechanic: { type: 'supply' as const, required: 6, bonus: .25 } };
+  const initial = createCombat(team, {}, 0, scenario);
+  const first = resolveTurn(initial, [{ kind: 'infantry', count: 3, chain: 1 }], 10).state;
+  assert.equal(first.mechanicProgress, 3);
+  const second = resolveTurn(first, [{ kind: 'archer', count: 3, chain: 1 }], 9).state;
+  assert.equal(second.mechanicProgress, 6);
+  const baseline = createCombat(team, {}, 0, { enemyIds: ['wuchao-gate'], objective: { type: 'gate' } });
+  const plain = resolveTurn({ ...baseline, enemyHp: second.enemyHp }, [{ kind: 'infantry', count: 3, chain: 1 }], 8).state;
+  const boosted = resolveTurn(second, [{ kind: 'infantry', count: 3, chain: 1 }], 8).state;
+  assert.ok(boosted.enemyHp < plain.enemyHp);
+});
+
 test('twelve unlocked heroes have unique active skills, passives and growth configuration', () => {
   assert.equal(heroes.length, 12);
   assert.equal(new Set(heroes.map((hero) => hero.id)).size, 12);
