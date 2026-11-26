@@ -1,6 +1,6 @@
 # 《三国·弈天下》Vercel 发布指引
 
-项目已经有 Git 历史和 `vercel.json`，无需重新初始化。公开网址要在账号创建并完成首次部署后才能确定。
+项目已有 Git 历史、`vercel.json` 和首次 Vercel 生产部署。公开游戏网址为 [https://sanguo-yitianxia.vercel.app/](https://sanguo-yitianxia.vercel.app/)；以下步骤保留供后续重新部署参考。
 
 1. 按 [GitHub 官方指引](https://docs.github.com/en/account-and-profile/how-tos/account-management/creating-an-account-on-github)注册个人账号、验证邮箱并完成账号安全设置。
 2. 在 GitHub 新建名为 `sanguo-yitianxia` 的空仓库。可先设为 Private；**不要勾选**初始化 README、`.gitignore` 或 License，因为本地项目已经有 Git 历史。仓库应建在个人账号下。复制新仓库页面提供的 HTTPS 地址。
@@ -22,4 +22,4 @@ LocalStorage 按网址和浏览器分开保存。本地 `127.0.0.1` 的进度不
 
 ### 目前状态
 
-本机已验证生产构建和预览；**尚未创建 GitHub 仓库或 Vercel 项目，也没有公开网址**。用户完成账号与空仓库创建后，可把仓库地址提供给开发助手，继续检查推送、Vercel 部署及公开访问。
+GitHub 仓库 [Evihi/sanguo-yitianxia](https://github.com/Evihi/sanguo-yitianxia) 已发布。Vercel 显示生产部署完成，公网首页、JS、CSS 返回 HTTP 200；独立 Chrome 实际渲染出游戏标题和开始按钮。Android、iPhone Safari 与公网整局战斗仍待验证。
