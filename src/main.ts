@@ -8,6 +8,7 @@ import { teamMarkup, mountTeam } from './game/TeamView';
 import { createProgressStore } from './state/progress';
 import { achievementConfigs, createCampaignStore, firstLevel, isUnlocked, levelsFor } from './state/campaign';
 import { backgroundFor, mountArtFallback, portraitMarkup } from './game/art';
+import { assetUrl } from './game/assetUrl';
 import { playSfx, startMusic, stopMusic } from './game/audio';
 import { mountSaveRecovery, saveRecoveryMarkup } from './game/saveRecovery';
 import { BACKUP_KEY } from './state/saveTransfer';
@@ -20,6 +21,7 @@ type Faction = (typeof factionsData)[number];
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Missing app root');
+document.documentElement.style.setProperty('--landscape-image', `url("${assetUrl('/landscape.svg', import.meta.env.BASE_URL)}")`);
 const store = createProgressStore(window.localStorage);
 const campaign = createCampaignStore(window.localStorage);
 let view: View = 'home';

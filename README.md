@@ -80,3 +80,5 @@ pnpm preview
 第五阶段已加入 12 名武将的独立人物画、三类敌军画、两张战场背景、墨色战斗动画、轻量背景音乐和六类战斗音效。音乐默认关闭；音效及音乐可在设置页分别开关。首次进入战斗显示三步教学，战斗中可暂停，设置页可重看教学。图片加载失败时自动显示姓名首字，场景背景保留原有 SVG 作为回退。资源来源和生成提示词见 [ASSET_PROVENANCE.md](ASSET_PROVENANCE.md)。
 
 第六阶段已在 Windows Chrome 和 Edge 的隔离资料中测试生产预览。公开游戏网址为 [https://sanguo-yitianxia.vercel.app/](https://sanguo-yitianxia.vercel.app/)；公网首页与 JS/CSS 已验证 HTTP 200，独立 Chrome 已渲染出标题和开始按钮。Android、iPhone Safari、移动网络与公网整局战斗仍待验证。公开版不会显示仅供本地旧端口找回使用的扫描按钮，存档 JSON 导入导出继续可用。本地与公开网址的存档互不自动同步，请先导出 JSON 再导入。详见 [部署指引](docs/deployment-guide.md)。
+
+用户反馈部分手机网络无法打开 Vercel 默认域名。本机 DNS 对该域名的解析与加密 DNS 不一致；游戏服务本身仍可访问。项目已准备 GitHub Pages 的免费备用构建，命令为 `pnpm run build:pages`，目标路径为 `/sanguo-yitianxia/`。备用地址只有在工作流成功、真实网址和手机均验证后才会作为可用试玩链接发布；操作见 [部署指引](docs/deployment-guide.md)。

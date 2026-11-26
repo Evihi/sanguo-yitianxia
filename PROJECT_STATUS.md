@@ -4,7 +4,7 @@
 
 ## 当前开发阶段
 
-第六阶段：本机验收与 Vercel 首次公开部署已完成。公开游戏网址：https://sanguo-yitianxia.vercel.app/；真实手机验收仍待进行。
+第六阶段：Vercel 首次公开部署已完成；因用户手机网络无法访问默认域名，GitHub Pages 免费备用入口已完成本地构建与路径验证，公网部署和真机效果待核验。
 
 ## 已完成功能
 
@@ -57,7 +57,7 @@
 
 ## 正在开发的功能
 
-- 真实手机、低端设备、长局与跨网络试玩待执行；收集公开试玩反馈。
+- GitHub Pages 备用入口等待公网部署核验；真实手机、低端设备、长局与跨网络试玩待执行。
 
 ## 待开发功能
 
@@ -68,6 +68,7 @@
 
 ## 已知 Bug
 
+- 用户反馈手机流量和 Wi-Fi 均无法打开 Vercel 默认域名。本机普通 DNS 对该域名返回与加密 DNS 不一致的地址，且给出可疑 IPv6；公网 Vercel 页面和资源本身 HTTP 200，独立 Chrome 可渲染。暂判为网络/DNS 可达性问题，未将 GitHub Pages 备用地址标为可用，需手机实测。
 - 当前测试未发现阻断性错误。Phaser 主包使构建产物超过 Vite 的 500 kB 提示阈值，后续可按场景拆分。
 - 固定种子模拟的 384 场均获胜，普通通关可能偏容易；真实玩家难度尚待验证。
 - 当前 Codex 运行环境缺少 `npm` 可执行命令；项目现有 `pnpm run build` 和 `pnpm run preview` 可完成相同脚本。Vercel 已显示生产部署完成，但未读取其构建日志中的具体命令输出。
@@ -78,6 +79,8 @@
 - 本地开发网址只在服务器运行时可用。LocalStorage 按浏览器及完整网址隔离；旧端口中的进度需从固定 5173 的设置页找回，且旧端口须可访问。不同浏览器资料不能自动互读存档。
 
 ## 最近一次测试结果
+
+- 2026-11-26：为 GitHub Pages 备用入口新增资源 URL 适配及自动发布流程；56/56 自动测试、TypeScript、Pages 构建和默认 Vercel 构建通过。Pages 路径下首页、刘备人物画、Boss 画、交换音效与背景均 HTTP 200；隔离 Chrome 的 390×844 页面显示标题、背景 URL 和开始按钮。默认根路径的相同资源及按钮回归通过。GitHub Pages 公网与手机尚未验证。
 
 - 2026-11-26：GitHub 远端可读取第六阶段提交 `3cb8f4e` 和 README；Vercel 生产部署后，`https://sanguo-yitianxia.vercel.app/`、JS、CSS 均返回 HTTP 200。使用独立 Chrome 资料从公网网址加载，DOM 包含游戏标题和「开始游戏」按钮；尚未在公网完成整局战斗或真实 Android/iPhone Safari 验证。
 
@@ -105,9 +108,9 @@
 
 ## 下一阶段任务
 
-1. 在 Android 与 iPhone Safari 真机上打开公开网址，测试触摸、缩放、音频、存档和整局战斗。
-2. 使用手机移动网络完成跨网络试玩，并收集加载速度与难度反馈。
-3. 根据真实试玩结果处理性能与平衡问题；部署步骤见 `docs/deployment-guide.md`。
+1. 推送 GitHub Pages 备用发布流程；仓库所有者在 Settings → Pages 选择 GitHub Actions，等待工作流成功。
+2. 核验真实 Pages 网址，再用 Android 与 iPhone Safari 真机测试触摸、缩放、音频、存档和整局战斗。
+3. 使用手机移动网络完成跨网络试玩，并收集加载速度与难度反馈；部署步骤见 `docs/deployment-guide.md`。
 
 ## 开发约束
 

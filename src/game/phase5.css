@@ -1,7 +1,7 @@
 :root{--realm-color:#a14b3c;--paper:#e4d4b5;--ink:#28312f;--gold:#c6a36d;font-family:'Noto Sans SC','Microsoft YaHei',sans-serif}
 html[data-faction=wei]{--realm-color:#607b8e}html[data-faction=shu]{--realm-color:#8a6241}html[data-faction=wu]{--realm-color:#a55a45}html[data-faction=qun]{--realm-color:#6c6b60}
-html[data-view=journey] .landscape,html[data-view=battle] .landscape{background-image:linear-gradient(90deg,#142322ed,#172523bc),var(--scene-image),url('/landscape.svg');background-position:center;background-size:cover}
-html[data-view=journey] .landscape{background-image:linear-gradient(90deg,#172421d9,#22302bb9),var(--scene-image),url('/landscape.svg')}
+html[data-view=journey] .landscape,html[data-view=battle] .landscape{background-image:linear-gradient(90deg,#142322ed,#172523bc),var(--scene-image),var(--landscape-image);background-position:center;background-size:cover}
+html[data-view=journey] .landscape{background-image:linear-gradient(90deg,#172421d9,#22302bb9),var(--scene-image),var(--landscape-image)}
 .loading-curtain{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#192826;color:#e9d6ae;pointer-events:none;transition:opacity .55s,visibility .55s}
 .loading-curtain span{font:700 clamp(30px,6vw,55px) 'Noto Serif SC','STKaiti',serif;letter-spacing:.18em}.loading-curtain b{font:400 13px 'Noto Serif SC','STKaiti',serif;letter-spacing:.3em;color:#c79e6a}.loading-curtain.done{opacity:0;visibility:hidden}
 .topbar,.footer{background:#172321bb;backdrop-filter:blur(8px)}

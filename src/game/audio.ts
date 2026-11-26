@@ -1,5 +1,6 @@
 import audio from '../data/audio.json' with { type: 'json' };
 import { createProgressStore } from '../state/progress';
+import { assetUrl } from './assetUrl';
 
 const settings = createProgressStore(localStorage);
 export type EffectName = keyof typeof audio.effects;
@@ -14,7 +15,7 @@ export function playSfx(name: EffectName): void {
   lastEffect.set(name, now);
   const source = audio.effects[name];
   if (!source) return;
-  const clip = new Audio(source);
+  const clip = new Audio(assetUrl(source, import.meta.env.BASE_URL));
   clip.volume = name === 'battle' ? .13 : .17;
   void clip.play().catch((error: unknown) => {
     if (error instanceof DOMException && error.name === 'NotAllowedError') return;
@@ -25,7 +26,7 @@ export function playSfx(name: EffectName): void {
 export function startMusic(): void {
   if (!settings.load().musicEnabled || document.hidden) return;
   musicRequested = true;
-  music ??= new Audio(audio.music);
+  music ??= new Audio(assetUrl(audio.music, import.meta.env.BASE_URL));
   music.loop = true;
   music.volume = .085;
   if (music.paused) void music.play().catch((error: unknown) => {

@@ -23,3 +23,16 @@ LocalStorage 按网址和浏览器分开保存。本地 `127.0.0.1` 的进度不
 ### 目前状态
 
 GitHub 仓库 [Evihi/sanguo-yitianxia](https://github.com/Evihi/sanguo-yitianxia) 已发布。Vercel 显示生产部署完成，公网首页、JS、CSS 返回 HTTP 200；独立 Chrome 实际渲染出游戏标题和开始按钮。Android、iPhone Safari 与公网整局战斗仍待验证。
+
+### 手机网络无法打开 Vercel 时
+
+2026-11-26，用户报告手机流量和 Wi-Fi 均无法打开默认 `vercel.app` 域名。本机普通 DNS 返回与加密 DNS 不一致的地址，属于网络可达性线索，不能用重新构建游戏来修复。电脑截图中网址被输入了 Google 搜索框，应使用浏览器最上方地址栏或直接点击链接；这与手机直接点击失败是两件事。
+
+项目已经准备免费的 GitHub Pages 备用发布流程，不会替换 Vercel：
+
+1. 将本地新提交推送到现有 GitHub 仓库的 `main`。GitHub Desktop 顶部可点击 **Push origin**。
+2. 仓库所有者打开 [仓库 Pages 设置](https://github.com/Evihi/sanguo-yitianxia/settings/pages)，在 **Build and deployment → Source** 选择 **GitHub Actions**。不要新建模板工作流；仓库已经有 `.github/workflows/deploy-pages.yml`。
+3. 在仓库 **Actions** 页面查看 **Deploy game to GitHub Pages**。如设置 Pages 时提交已经推送，可手动运行该工作流。只有显示成功后，才打开预计地址 `https://evihi.github.io/sanguo-yitianxia/` 检查；最终地址以 GitHub Pages 设置页显示为准。
+4. 再用手机流量与 Wi-Fi 分别打开并完成一局。GitHub Pages 域名在本机普通 DNS 和加密 DNS 的结果一致，且可直连返回 GitHub 的页面；这不保证每个手机网络都能访问。
+
+Vercel 与 GitHub Pages 属于不同网址，LocalStorage 进度不会自动共享。换地址前在旧网址导出存档 JSON，在新网址导入。
